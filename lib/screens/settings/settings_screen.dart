@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:informatik_projekt/screens/settings/profile/profile_screen.dart';
 import 'package:informatik_projekt/screens/settings/family/invitation_screen.dart';
+import 'package:informatik_projekt/version.dart';
 import 'package:informatik_projekt/widgets/logout_button.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -58,7 +59,7 @@ class SettingsScreen extends StatelessWidget {
           _buildSettingsTile(
             icon: Icons.info_outline,
             title: 'Über',
-            subtitle: 'Version 1.0.0',
+            subtitle: 'Version $appVersion\nCommit $appHash',
             onTap: () {},
           ),
           _buildSettingsTile(

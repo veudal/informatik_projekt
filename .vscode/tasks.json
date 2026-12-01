@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "gen-version",
+      "type": "shell",
+      "command": "sh tool/gen_version.sh",
+      "presentation": { "reveal": "never" }
+    }
+  ]
+}
