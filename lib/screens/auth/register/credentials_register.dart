@@ -194,7 +194,7 @@ class _RegisterAccountScreenState extends State<RegisterAccountScreen> {
       ),
       body: Stack(
         children: [
-          Center(
+          SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(

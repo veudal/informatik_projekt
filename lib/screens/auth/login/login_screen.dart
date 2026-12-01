@@ -107,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          Center(
+          SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(

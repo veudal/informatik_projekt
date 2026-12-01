@@ -190,7 +190,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
               }
             });
 
-            return Center(
+            return SingleChildScrollView(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 24,

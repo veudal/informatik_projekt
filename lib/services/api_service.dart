@@ -69,11 +69,38 @@ class ApiService {
     final error = FormatException('Unexpected $what data from server');
     if (decoded is! List) throw error;
     if (lenient) return decoded.whereType<Map<String, dynamic>>().toList();
-    return decoded.map((e) => e is Map<String, dynamic> ? e : throw error).toList();
+    return decoded
+        .map((e) => e is Map<String, dynamic> ? e : throw error)
+        .toList();
   }
 
   Map<String, dynamic> _jsonMap(http.Response response) =>
       jsonDecode(response.body) as Map<String, dynamic>;
+
+  Future<void> renewToken() async {
+    try {
+      final response = await _call('POST', '/auth/renew');
+      await storage.write(
+        key: AppConfig.storageTokenKey,
+        value: _jsonMap(response)['token'] as String,
+      );
+    } on SessionExpiredException {
+      rethrow; // token rejected
+    } catch (_) {
+      // offline or server unavailable: keep the current token
+    }
+  }
+
+
+  Future<bool> restoreSession() async {
+    if (!await isAuthenticated()) return false;
+    try {
+      await renewToken();
+      return true;
+    } on SessionExpiredException {
+      return false;
+    }
+  }
 
   Future<bool> isAuthenticated() async {
     final token = await storage.read(key: AppConfig.storageTokenKey);
@@ -144,13 +171,13 @@ class ApiService {
   }
 
   Future<http.Response> authGet(String path) async => http.get(
-        Uri.parse('$baseUrl$path'),
-        headers: await _authorizationHeaders(),
-      );
+    Uri.parse('$baseUrl$path'),
+    headers: await _authorizationHeaders(),
+  );
 
   Future<Map<String, dynamic>> getMe() async => _jsonMap(
-        await _call('GET', '/users/me', error: 'Fehler beim Laden des Profils'),
-      );
+    await _call('GET', '/users/me', error: 'Fehler beim Laden des Profils'),
+  );
 
   Future<Family?> getFamily() async {
     final response = await _call(
@@ -271,25 +298,26 @@ class ApiService {
       '/family-wallets/family/$familyId',
       error: 'Failed to load family wallets',
     );
-    return _jsonList(response, 'family wallet')
-        .map(WalletAccount.fromFamilyWalletJson)
-        .toList();
+    return _jsonList(
+      response,
+      'family wallet',
+    ).map(WalletAccount.fromFamilyWalletJson).toList();
   }
 
   Future<void> createFamilyWallet(String familyId, String name) => _call(
-        'POST',
-        '/family-wallets',
-        body: {
-          'familyId': familyId,
-          'kind': 'family',
-          'name': name,
-          'currency': 'EUR',
-          'balanceCents': 0,
-          'createdAt': DateTime.now().toUtc().toIso8601String(),
-        },
-        ok: _okOrCreated,
-        error: 'Failed to create family wallet',
-      );
+    'POST',
+    '/family-wallets',
+    body: {
+      'familyId': familyId,
+      'kind': 'family',
+      'name': name,
+      'currency': 'EUR',
+      'balanceCents': 0,
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+    },
+    ok: _okOrCreated,
+    error: 'Failed to create family wallet',
+  );
 
   Future<int> getWalletBalance(String walletId) async {
     final response = await _call(
@@ -306,7 +334,10 @@ class ApiService {
       '/transactions/wallet/$walletId',
       error: 'Fehler beim Laden der Transaktionen',
     );
-    return _jsonList(response, 'transaction').map(Transaction.fromJson).toList();
+    return _jsonList(
+      response,
+      'transaction',
+    ).map(Transaction.fromJson).toList();
   }
 
   Future<List<Transaction>> getTransactionsByFamilyWallet(
@@ -317,7 +348,10 @@ class ApiService {
       '/transactions/family-wallet/$familyWalletId',
       error: 'Fehler beim Laden der Familienkonto-Transaktionen',
     );
-    return _jsonList(response, 'transaction').map(Transaction.fromJson).toList();
+    return _jsonList(
+      response,
+      'transaction',
+    ).map(Transaction.fromJson).toList();
   }
 
   Future<void> createTransaction(
@@ -326,39 +360,37 @@ class ApiService {
     int amountCents,
     String kind,
     String note,
-  ) =>
-      _call(
-        'POST',
-        '/transactions',
-        body: {
-          'walletId': walletId,
-          'familyWalletId': familyWalletId,
-          'amountCents': amountCents,
-          'kind': kind,
-          'note': note,
-        },
-        ok: _okOrCreated,
-        error: 'Fehler beim Erstellen der Transaktion',
-      );
+  ) => _call(
+    'POST',
+    '/transactions',
+    body: {
+      'walletId': walletId,
+      'familyWalletId': familyWalletId,
+      'amountCents': amountCents,
+      'kind': kind,
+      'note': note,
+    },
+    ok: _okOrCreated,
+    error: 'Fehler beim Erstellen der Transaktion',
+  );
 
   Future<void> createMemberTransfer(
     String fromWalletId,
     String toWalletId,
     int amountCents,
     String note,
-  ) =>
-      _call(
-        'POST',
-        '/transactions/member-transfer',
-        body: {
-          'fromWalletId': fromWalletId,
-          'toWalletId': toWalletId,
-          'amountCents': amountCents,
-          'note': note,
-        },
-        ok: _okOrCreated,
-        error: 'Fehler bei der Überweisung',
-      );
+  ) => _call(
+    'POST',
+    '/transactions/member-transfer',
+    body: {
+      'fromWalletId': fromWalletId,
+      'toWalletId': toWalletId,
+      'amountCents': amountCents,
+      'note': note,
+    },
+    ok: _okOrCreated,
+    error: 'Fehler bei der Überweisung',
+  );
 
   Future<void> createExternalTransfer(
     String familyWalletId, {
@@ -406,7 +438,8 @@ class ApiService {
         id: json['id']?.toString() ?? '',
         amountCents: amount.toInt(),
         kind: isDeposit ? 'external_deposit' : 'external_withdrawal',
-        note: '${isDeposit ? 'Von' : 'An'} $bank${note.isEmpty ? '' : ' · $note'}',
+        note:
+            '${isDeposit ? 'Von' : 'An'} $bank${note.isEmpty ? '' : ' · $note'}',
         createdAt: DateTime.parse(
           json['createdAt'] ?? DateTime.now().toIso8601String(),
         ),
@@ -420,7 +453,11 @@ class ApiService {
       '/goals/family/$familyId',
       error: 'Fehler beim Laden der Ziele',
     );
-    return _jsonList(response, 'goal', lenient: true).map(Goal.fromJson).toList();
+    return _jsonList(
+      response,
+      'goal',
+      lenient: true,
+    ).map(Goal.fromJson).toList();
   }
 
   Future<Goal> createGoal({
@@ -453,9 +490,11 @@ class ApiService {
       '/goal-contributions/goal/$goalId',
       error: 'Fehler beim Laden der Einzahlungen',
     );
-    return _jsonList(response, 'contribution', lenient: true)
-        .map(GoalContribution.fromJson)
-        .toList();
+    return _jsonList(
+      response,
+      'contribution',
+      lenient: true,
+    ).map(GoalContribution.fromJson).toList();
   }
 
   Future<GoalContribution> createGoalContribution({
@@ -493,13 +532,12 @@ class ApiService {
   }
 
   Future<void> respondRedeemer(String id, bool accept) => _call(
-        'POST',
-        '/family/invite/respond-redeemer/$id',
-        body: {'accept': accept},
-      );
+    'POST',
+    '/family/invite/respond-redeemer/$id',
+    body: {'accept': accept},
+  );
 
-  Future<void> redeem(String id) =>
-      _call('POST', '/family/invite/redeem/$id');
+  Future<void> redeem(String id) => _call('POST', '/family/invite/redeem/$id');
 
   Future<String> pollStatus(String id) async {
     final response = await _call('GET', '/family/invite/poll-status/$id');

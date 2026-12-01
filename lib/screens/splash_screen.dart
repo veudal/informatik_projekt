@@ -26,10 +26,10 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _determineDestination() async {
-    // 1. Check for valid authentication session (Reads from secure storage, no API call)
-    final bool authenticated = await _apiService.isAuthenticated();
+    // 1. Check session, restore if nessecary
+    final bool loggedIn = await _apiService.restoreSession();
 
-    if (!authenticated) {
+    if (!loggedIn) {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const LoginScreen()),

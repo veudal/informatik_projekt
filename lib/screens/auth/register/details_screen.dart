@@ -257,7 +257,7 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
           ),
         ),
       ),
-      body: Center(
+      body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
