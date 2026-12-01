@@ -139,7 +139,11 @@ class _InvitationScreenState extends State<InvitationScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(accept ? '$displayName wurde in die Familie aufgenommen.' : '$displayName wurde abgelehnt.'),
+            content: Text(
+              accept
+                  ? '$displayName wurde in die Familie aufgenommen.'
+                  : '$displayName wurde abgelehnt.',
+            ),
           ),
         );
       }
@@ -190,56 +194,56 @@ class _InvitationScreenState extends State<InvitationScreen> {
               }
             });
 
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 24,
-                children: [
-                  QrImageView(
-                    data: id,
-                    version: QrVersions.auto,
-                    size: 280,
-                    backgroundColor: Colors.white,
-                    errorStateBuilder: (context, error) => Text(
-                      'Der QR code konnte nicht generiert werden :$error',
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 14,
-                    children: [
-                      SelectableText(
-                        id,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 24.0,
-                        ),
+            return Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 24,
+                  children: [
+                    QrImageView(
+                      data: id,
+                      version: QrVersions.auto,
+                      size: 280,
+                      backgroundColor: Colors.white,
+                      errorStateBuilder: (context, error) => Text(
+                        'Der QR code konnte nicht generiert werden :$error',
                       ),
-                      IconButton.filled(
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: id),
-                          );
-                          // copied successfully
-                        },
-                        icon: const Icon(Icons.content_copy),
-                        tooltip: 'In die Zwischenablage kopieren',
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size(24, 24),
-                          padding: EdgeInsets.all(0),
-                          iconSize: 20,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 14,
+                      children: [
+                        SelectableText(
+                          id,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 24.0,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const Text(
-                    'Reiche den Einladungs code weiter an das Familienmitglied dass du einladen möchtest.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                        IconButton.filled(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: id));
+                            // copied successfully
+                          },
+                          icon: const Icon(Icons.content_copy),
+                          tooltip: 'In die Zwischenablage kopieren',
+                          style: IconButton.styleFrom(
+                            fixedSize: const Size(24, 24),
+                            padding: EdgeInsets.all(0),
+                            iconSize: 20,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Text(
+                      'Reiche den Einladungs code weiter an das Familienmitglied dass du einladen möchtest.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             );
           } else {
