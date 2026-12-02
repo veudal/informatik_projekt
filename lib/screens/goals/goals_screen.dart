@@ -160,8 +160,8 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         ),
                         validator: (value) =>
                             value == null || value.trim().isEmpty
-                                ? 'Bitte einen Namen eingeben'
-                                : null,
+                            ? 'Bitte einen Namen eingeben'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -176,8 +176,8 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         ),
                         validator: (value) =>
                             _parseAmountCents(value ?? '') == null
-                                ? 'Bitte einen gültigen Betrag eingeben'
-                                : null,
+                            ? 'Bitte einen gültigen Betrag eingeben'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
@@ -202,11 +202,14 @@ class _SavingsScreenState extends State<SavingsScreen> {
                           spacing: 8,
                           runSpacing: 4,
                           children: _memberNames.entries.map((member) {
-                            final selected =
-                                selectedParticipants.contains(member.key);
+                            final selected = selectedParticipants.contains(
+                              member.key,
+                            );
                             return FilterChip(
                               label: Text(
-                                member.value.isEmpty ? 'Unbenannt' : member.value,
+                                member.value.isEmpty
+                                    ? 'Unbenannt'
+                                    : member.value,
                               ),
                               selected: selected,
                               onSelected: (value) => setStateDialog(() {
@@ -288,11 +291,14 @@ class _SavingsScreenState extends State<SavingsScreen> {
     if (_goals.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(
-          children: const [
-            SizedBox(height: 120),
-            Center(child: Text('Noch keine Ziele. Leg dein erstes Ziel an!')),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: _EmptyGoals(onCreate: _showAddGoalDialog),
+            ),
+          ),
         ),
       );
     }
@@ -346,6 +352,94 @@ class _SavingsScreenState extends State<SavingsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyGoals extends StatelessWidget {
+  const _EmptyGoals({required this.onCreate});
+
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 24 * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Layered icon circles
+            Container(
+              width: 160,
+              height: 160,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.primaryContainer.withValues(alpha: 0.35),
+              ),
+              child: Container(
+                width: 112,
+                height: 112,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.primaryContainer,
+                ),
+                child: Icon(
+                  Icons.flag_rounded,
+                  size: 56,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'Noch keine Ziele',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Leg dein erstes Ziel an und verfolge Schritt für Schritt deinen Fortschritt.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 32),
+            FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Erstes Ziel anlegen'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

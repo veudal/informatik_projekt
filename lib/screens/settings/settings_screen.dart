@@ -68,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
             subtitle: 'Unterstützung erhalten',
             onTap: () {},
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 128),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: LogoutButton(),

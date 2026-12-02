@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:birth_picker/birth_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:informatik_projekt/services/api_service.dart';
 import 'package:informatik_projekt/screens/splash_screen.dart';
 
@@ -65,7 +66,21 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
     firstNameFocusNode.dispose();
     lastNameFocusNode.dispose();
     displayNameFocusNode.dispose();
+    confirmFocusNode.dispose();
     super.dispose();
+  }
+
+  final FocusNode confirmFocusNode = FocusNode();
+
+  void onBirthDateChanged(DateTime? dateTime) {
+    birthDate = dateTime;
+    onInputChange();
+
+    if (isConfirmButtonEnabled()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) confirmFocusNode.requestFocus();
+      });
+    }
   }
 
   void _onFocusChange() {
@@ -117,7 +132,7 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
   String? get _birthDateError {
     final date = birthDate;
     if (date == null) return null; // incomplete, so no error yet
-    
+
     // Year not fully typed yet (fewer than 4 digits), so no error.
     if (date.year < 1000) return null;
 
@@ -257,8 +272,8 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
+      body: Center(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -341,10 +356,7 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
                           borderRadius: _radius,
                         );
                       },
-                      onChanged: (DateTime? dateTime) {
-                        birthDate = dateTime;
-                        onInputChange();
-                      },
+                      onChanged: onBirthDateChanged,
                     ),
                     if (_birthDateError != null)
                       Padding(
@@ -363,11 +375,18 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
               const SizedBox(height: 64),
               SizedBox(
                 width: 320,
-                child: FilledButton(
-                  onPressed: (isConfirmButtonEnabled() && !_isSubmitting)
-                      ? onPressConfirm
-                      : null,
-                  child: const Text('Bestätigen'),
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.tab):
+                        () {}, // do nothing
+                  },
+                  child: FilledButton(
+                    focusNode: confirmFocusNode,
+                    onPressed: (isConfirmButtonEnabled() && !_isSubmitting)
+                        ? onPressConfirm
+                        : null,
+                    child: const Text('Bestätigen'),
+                  ),
                 ),
               ),
             ],

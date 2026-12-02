@@ -114,6 +114,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
     final formKey = GlobalKey<FormState>();
     final controller = TextEditingController();
     bool isSubmitting = false;
+    String? errorText;
 
     showDialog(
       context: context,
@@ -122,7 +123,10 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
           Future<void> submit() async {
             if (!(formKey.currentState?.validate() ?? false)) return;
             final cents = _parseCents(controller.text)!;
-            setDialog(() => isSubmitting = true);
+            setDialog(() {
+              isSubmitting = true;
+              errorText = null;
+            });
             try {
               await _api.createGoalContribution(
                 goalId: _goal.id,
@@ -136,9 +140,22 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                 Colors.green,
               );
               _load();
-            } catch (e) {
-              setDialog(() => isSubmitting = false);
-              if (mounted) _snack('Einzahlung fehlgeschlagen: $e', Colors.red);
+            } on SessionExpiredException {
+              setDialog(() {
+                isSubmitting = false;
+                errorText =
+                    'Deine Sitzung ist abgelaufen. Bitte melde dich neu an.';
+              });
+            } on ApiException catch (e) {
+              setDialog(() {
+                isSubmitting = false;
+                errorText = e.message;
+              });
+            } catch (_) {
+              setDialog(() {
+                isSubmitting = false;
+                errorText = 'Keine Verbindung zum Server. Prüfe deine Internetverbindung.';
+              });
             }
           }
 
@@ -157,10 +174,53 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: 16),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                      alignment: Alignment.topCenter,
+                      child: errorText == null
+                          ? const SizedBox(width: double.infinity)
+                          : Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.red.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.error_rounded,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      errorText!,
+                                      style: TextStyle(
+                                        color: Colors.red.shade700,
+                                        fontWeight: FontWeight.w500,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 4),
                     TextFormField(
                       controller: controller,
-                      onChanged: (_) => setDialog(() {}),
+                      onChanged: (_) => setDialog(() => errorText = null),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -184,8 +244,10 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                             showCheckmark: true,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             selected: controller.text == '$q',
-                            onSelected: (_) =>
-                                setDialog(() => controller.text = '$q'),
+                            onSelected: (_) => setDialog(() {
+                              controller.text = '$q';
+                              errorText = null;
+                            }),
                           ),
                       ],
                     ),
@@ -194,14 +256,14 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
               ),
             ),
             actions: [
-              SizedBox(height: 32),
+              const SizedBox(height: 32),
               TextButton(
                 onPressed: isSubmitting
                     ? null
                     : () => Navigator.pop(dialogContext),
                 child: const Text('Abbrechen'),
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: isSubmitting ? null : submit,
                 icon: isSubmitting

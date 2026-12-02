@@ -91,7 +91,6 @@ class ApiService {
     }
   }
 
-
   Future<bool> restoreSession() async {
     if (!await isAuthenticated()) return false;
     try {
@@ -505,10 +504,30 @@ class ApiService {
       'POST',
       '/goal-contributions',
       body: {'goalId': goalId, 'amountCents': amountCents},
-      ok: _okOrCreated,
-      error: 'Fehler beim Einzahlen ins Ziel',
+      ok: null,
     );
-    return GoalContribution.fromJson(_jsonMap(response));
+    if (_okOrCreated.contains(response.statusCode)) {
+      return GoalContribution.fromJson(_jsonMap(response));
+    }
+    throw ApiException(_errorMessage(response), response.statusCode);
+  }
+
+  String _errorMessage(http.Response response) {
+    try {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        final msg = (data['message'] ?? '').toString().trim();
+        if (msg.isNotEmpty) return msg;
+      }
+    } catch (_) {}
+
+    return switch (response.statusCode) {
+      400 => 'Ungültiger Betrag oder nicht genügend Guthaben.',
+      403 => 'Du darfst in dieses Ziel nicht einzahlen.',
+      404 => 'Ziel oder Konto wurde nicht gefunden.',
+      >= 500 => 'Serverfehler. Bitte versuche es später erneut.',
+      _ => 'Einzahlung fehlgeschlagen (Status: ${response.statusCode}).',
+    };
   }
 
   Future<String> createInvitation() async {
@@ -559,4 +578,14 @@ class FamilyJoinException implements Exception {
 class SessionExpiredException implements Exception {
   @override
   String toString() => 'Session expired';
+}
+
+class ApiException implements Exception {
+  ApiException(this.message, this.statusCode);
+
+  final String message;
+  final int statusCode;
+
+  @override
+  String toString() => message;
 }
