@@ -1,0 +1,60 @@
+name: Android Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # your script counts commits and merges
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate version
+        run: |
+          chmod +x gen_version.sh && ./gen_version.sh
+          FULL=$(sed -n "s/.*appVersion = '\(.*\)';/\1/p" lib/version.dart)
+          echo "NAME=${FULL%+*}" >> $GITHUB_ENV
+          echo "BUILD=${FULL#*+}" >> $GITHUB_ENV
+
+      - name: Decode keystore and write key.properties
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=upload-keystore.jks
+          EOF
+
+      - run: flutter pub get
+
+      - name: Build split-per-ABI APKs
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --build-name=$NAME --build-number=$BUILD
+
+      - name: Rename APKs
+        run: |
+          cd build/app/outputs/flutter-apk
+          for f in app-*-release.apk; do mv "$f" "myapp-v$NAME.$BUILD-${f#app-}"; done
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.NAME }}.${{ env.BUILD }}
+          name: v${{ env.NAME }}.${{ env.BUILD }}
+          files: build/app/outputs/flutter-apk/myapp-*.apk
+          generate_release_notes: true
