@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:informatik_projekt/widgets/slide_to_confirm.dart';
 
 import '../../models/goal.dart';
 import '../../models/goal_contribution.dart';
@@ -114,10 +115,12 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
     final formKey = GlobalKey<FormState>();
     final controller = TextEditingController();
     bool isSubmitting = false;
+    bool isConfirming = false;
     String? errorText;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (_, setDialog) {
           Future<void> submit() async {
@@ -141,17 +144,20 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
               );
               _load();
             } on SessionExpiredException {
+              if (!dialogContext.mounted) return;
               setDialog(() {
                 isSubmitting = false;
                 errorText =
                     'Deine Sitzung ist abgelaufen. Bitte melde dich neu an.';
               });
             } on ApiException catch (e) {
+              if (!dialogContext.mounted) return;
               setDialog(() {
                 isSubmitting = false;
                 errorText = e.message;
               });
             } catch (_) {
+              if (!dialogContext.mounted) return;
               setDialog(() {
                 isSubmitting = false;
                 errorText = 'Keine Verbindung zum Server. Prüfe deine Internetverbindung.';
@@ -160,6 +166,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
           }
 
           return AlertDialog(
+            scrollable: true,
             actionsOverflowAlignment: OverflowBarAlignment.center,
             titlePadding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
             contentPadding: const EdgeInsets.fromLTRB(28, 16, 28, 8),
@@ -220,7 +227,11 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: controller,
-                      onChanged: (_) => setDialog(() => errorText = null),
+                      enabled: !isSubmitting,
+                      onChanged: (_) => setDialog(() {
+                        errorText = null;
+                        isConfirming = false;
+                      }),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -244,12 +255,31 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                             showCheckmark: true,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             selected: controller.text == '$q',
-                            onSelected: (_) => setDialog(() {
-                              controller.text = '$q';
-                              errorText = null;
-                            }),
+                            onSelected: isSubmitting
+                                ? null
+                                : (_) => setDialog(() {
+                                    controller.text = '$q';
+                                    errorText = null;
+                                    isConfirming = false;
+                                  }),
                           ),
                       ],
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: !isConfirming
+                          ? const SizedBox(width: double.infinity)
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 24),
+                              child: SlideToConfirm(
+                                label:
+                                    '${_euro(_parseCents(controller.text) ?? 0)} bestätigen',
+                                loading: isSubmitting,
+                                onConfirmed: submit,
+                              ),
+                            ),
                     ),
                   ],
                 ),
@@ -264,17 +294,16 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                 child: const Text('Abbrechen'),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: isSubmitting ? null : submit,
-                icon: isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.savings),
-                label: const Text('Einzahlen'),
-              ),
+              if (!isConfirming)
+                FilledButton.icon(
+                  onPressed: () {
+                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setDialog(() => isConfirming = true);
+                  },
+                  icon: const Icon(Icons.savings),
+                  label: const Text('Einzahlen'),
+                ),
             ],
           );
         },
