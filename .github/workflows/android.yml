@@ -3,7 +3,13 @@ name: Android Release
 on:
   push:
     branches: [main, Ziele]
-    paths-ignore: ['**.md', '.github/ISSUE_TEMPLATE/**']
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/android.yml'
 
 concurrency:
   group: android-${{ github.ref }}
@@ -26,12 +32,24 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Check preinstalled NDK
+        id: ndk
+        run: |
+          ls /usr/local/lib/android/sdk/ndk
+          if [ -d /usr/local/lib/android/sdk/ndk/28.2.13676358 ]; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare SDK dirs
+        if: steps.ndk.outputs.have != 'true'
         run: |
           sudo mkdir -p /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
           sudo chown $USER /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
 
       - uses: actions/cache@v4
+        if: steps.ndk.outputs.have != 'true'
         with:
           path: |
             /usr/local/lib/android/sdk/ndk/28.2.13676358
@@ -46,8 +64,9 @@ jobs:
 
       - name: Generate version
         run: |
+          test "$(git rev-parse --is-shallow-repository)" = "false" || { echo "Shallow clone, commit count would be wrong"; exit 1; }
           NAME=0.13.27
-          BUILD=$(( ${{ github.run_number }} + 100 ))
+          BUILD=$(git rev-list --count HEAD)
           HASH=$(git rev-parse --short HEAD)
           printf "const appVersion = '%s+%s';\nconst appHash = '%s';\n" "$NAME" "$BUILD" "$HASH" > lib/version.dart
           echo "NAME=$NAME" >> $GITHUB_ENV
@@ -71,11 +90,11 @@ jobs:
       - name: Rename APK
         run: |
           cd build/app/outputs/flutter-apk
-          mv app-arm64-v8a-release.apk "SparNest-v$NAME.$BUILD-arm64-v8a.apk"
+          mv app-arm64-v8a-release.apk "sparnest-v$NAME.$BUILD-arm64-v8a.apk"
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.NAME }}.${{ env.BUILD }}
           name: v${{ env.NAME }}.${{ env.BUILD }}
-          files: build/app/outputs/flutter-apk/SparNest-*.apk
+          files: build/app/outputs/flutter-apk/sparnest-*.apk
           generate_release_notes: true
