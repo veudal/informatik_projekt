@@ -65,8 +65,8 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
         tooltipTheme: const TooltipThemeData(waitDuration: Duration(days: 1)),
-        fontFamily: GoogleFonts.getFont('Plus Jakarta Sans').fontFamily,
-        // Alternative font: 'Inter'
+        fontFamily: GoogleFonts.getFont('Inter').fontFamily,
+        // Alternative font: 'Plus Jakarta Sans'
 
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(

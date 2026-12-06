@@ -82,7 +82,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(
+        title: const Text(
+          'Profil',
+          style: TextStyle(fontFamily: 'Inter'), // or 'Inter', 'Arial', 'sans-serif'
+        ),
+      ),
       body: _buildBody(),
     );
   }
@@ -139,9 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
             child: Text(
               displayName,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
+              style: Theme.of(context).textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
