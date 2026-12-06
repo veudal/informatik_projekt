@@ -20,6 +20,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+          
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk
+          key: ndk-${{ runner.os }}-28.2
 
       - uses: subosito/flutter-action@v2
         with:
