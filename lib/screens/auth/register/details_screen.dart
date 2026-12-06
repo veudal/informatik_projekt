@@ -15,8 +15,7 @@ class AddAccountInfoScreen extends StatefulWidget {
   final String password;
 
   @override
-  State<StatefulWidget> createState() =>
-      _AddAccountInfoScreenState(email, password);
+  State<AddAccountInfoScreen> createState() => _AddAccountInfoScreenState();
 }
 
 class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
@@ -26,8 +25,8 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
   final FocusNode firstNameFocusNode = FocusNode();
   final FocusNode lastNameFocusNode = FocusNode();
   final FocusNode displayNameFocusNode = FocusNode();
-  final String email;
-  final String password;
+  String get email => widget.email;
+  String get password => widget.password;
   DateTime? birthDate;
   bool _isSubmitting = false;
   final ApiService _apiService = ApiService();
@@ -39,7 +38,7 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
   static final BorderRadius _radius = BorderRadius.circular(12);
   static final DateTime _minBirthDate = DateTime(1900, 1, 1);
 
-  _AddAccountInfoScreenState(this.email, this.password);
+  _AddAccountInfoScreenState();
 
   @override
   void initState() {

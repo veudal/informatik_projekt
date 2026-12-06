@@ -85,7 +85,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text(
           'Profil',
-          style: TextStyle(fontFamily: 'Inter'), // or 'Inter', 'Arial', 'sans-serif'
+          style: TextStyle(
+            fontFamily: 'Inter',
+          ), // or 'Inter', 'Arial', 'sans-serif'
         ),
       ),
       body: _buildBody(),
@@ -180,6 +182,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const Divider(height: 1),
                 CopyableTile(
+                  icon: Icons.family_restroom,
+                  label: 'Familie',
+                  value: _val(_familyName),
+                ),
+                const Divider(height: 1),
+                CopyableTile(
                   icon: Icons.cake_outlined,
                   label: 'Geburtsdatum',
                   value: age == null ? birthDate : '$birthDate ($age Jahre)',
@@ -187,16 +195,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const Divider(height: 1),
                 CopyableTile(
-                  icon: Icons.family_restroom,
-                  label: 'Familie',
-                  value: _val(_familyName),
-                ),
-                const Divider(height: 1),
-                CopyableTile(
-                  icon: Icons.fingerprint,
+                  icon: Icons.badge_outlined,
                   label: 'Nutzer-ID',
                   value: _val(me['id']?.toString()),
                 ),
+                const Divider(height: 1),
+                if (me['familyId'] != null) ...[
+                  CopyableTile(
+                    icon: Icons.fingerprint,
+                    label: 'Familien-ID',
+                    value: _val(me['familyId']?.toString()),
+                  ),
+                  const Divider(height: 1),
+                ],
               ],
             ),
           ),
