@@ -292,7 +292,7 @@ class _GreetingCard extends StatelessWidget {
     }
     return (
       title: 'Gute Nacht$n 🌙',
-      subtitle: 'Noch kurz die Konten checken?',
+      subtitle: 'Noch kurz das Konto checken?',
       icon: Icons.bedtime,
     );
   }

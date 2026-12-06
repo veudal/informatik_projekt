@@ -30,8 +30,9 @@ jobs:
       - name: Generate version
         run: |
           NAME=0.13.25
-          BUILD=$(git rev-list --count HEAD)
-          echo "const appVersion = '$NAME+$BUILD';" > lib/version.dart
+          BUILD=${{ github.run_number }}
+          HASH=$(git rev-parse --short HEAD)
+          printf "const appVersion = '%s+%s';\nconst appHash = '%s';\n" "$NAME" "$BUILD" "$HASH" > lib/version.dart
           echo "NAME=$NAME" >> $GITHUB_ENV
           echo "BUILD=$BUILD" >> $GITHUB_ENV
 
