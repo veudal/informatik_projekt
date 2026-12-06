@@ -14,7 +14,7 @@ class LogoutButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           title: const Text(
-            'Logout',
+            'Abmelden',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
           content: const Text(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/widgets/copyable_tile.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -110,7 +111,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final me = _me!;
     final displayName = _val(me['displayName']?.toString());
-    final age = _age(me['birthDate']?.toString());
+    final birthIso = me['birthDate']?.toString();
+    final age = _age(birthIso);
+    final birthDate = _formatDate(birthIso);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -125,7 +128,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               backgroundColor: Theme.of(context).colorScheme.primaryContainer,
               child: Text(
                 displayName == '–' ? '?' : displayName[0].toUpperCase(),
-                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -140,44 +146,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Center(child: Chip(label: Text(_roleLabel(me['role']?.toString()))))
-          ,
+          Center(child: Chip(label: Text(_roleLabel(me['role']?.toString())))),
           const SizedBox(height: 16),
           Card(
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                _row(Icons.email_outlined, 'E-Mail', _val(me['email']?.toString())),
-                const Divider(height: 1),
-                _row(Icons.badge_outlined, 'Vorname', _val(me['firstName']?.toString())),
-                const Divider(height: 1),
-                _row(Icons.badge_outlined, 'Nachname', _val(me['lastName']?.toString())),
-                const Divider(height: 1),
-                _row(Icons.person_outline, 'Anzeigename', displayName),
-                const Divider(height: 1),
-                _row(
-                  Icons.cake_outlined,
-                  'Geburtsdatum',
-                  age == null
-                      ? _formatDate(me['birthDate']?.toString())
-                      : '${_formatDate(me['birthDate']?.toString())} ($age Jahre)',
+                CopyableTile(
+                  icon: Icons.email_outlined,
+                  label: 'E-Mail',
+                  value: _val(me['email']?.toString()),
                 ),
                 const Divider(height: 1),
-                _row(Icons.family_restroom, 'Familie', _val(_familyName)),
+                CopyableTile(
+                  icon: Icons.badge_outlined,
+                  label: 'Vorname',
+                  value: _val(me['firstName']?.toString()),
+                ),
                 const Divider(height: 1),
-                _row(Icons.fingerprint, 'Nutzer-ID', _val(me['id']?.toString())),
+                CopyableTile(
+                  icon: Icons.badge_outlined,
+                  label: 'Nachname',
+                  value: _val(me['lastName']?.toString()),
+                ),
+                const Divider(height: 1),
+                CopyableTile(
+                  icon: Icons.person_outline,
+                  label: 'Anzeigename',
+                  value: displayName,
+                ),
+                const Divider(height: 1),
+                CopyableTile(
+                  icon: Icons.cake_outlined,
+                  label: 'Geburtsdatum',
+                  value: age == null ? birthDate : '$birthDate ($age Jahre)',
+                  copyText: birthDate,
+                ),
+                const Divider(height: 1),
+                CopyableTile(
+                  icon: Icons.family_restroom,
+                  label: 'Familie',
+                  value: _val(_familyName),
+                ),
+                const Divider(height: 1),
+                CopyableTile(
+                  icon: Icons.fingerprint,
+                  label: 'Nutzer-ID',
+                  value: _val(me['id']?.toString()),
+                ),
               ],
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _row(IconData icon, String label, String value) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.indigo),
-      title: Text(label, style: Theme.of(context).textTheme.bodySmall),
-      subtitle: Text(value, style: Theme.of(context).textTheme.bodyLarge),
     );
   }
 }
