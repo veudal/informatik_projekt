@@ -3,6 +3,11 @@ name: Android Release
 on:
   push:
     branches: [main, Ziele]
+    paths-ignore: ['**.md', '.github/ISSUE_TEMPLATE/**']
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -13,13 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # needed for commit count
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      - name: Prepare SDK dirs
+        run: |
+          sudo mkdir -p /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+          sudo chown $USER /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/28.2.13676358
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-sdk-ndk28.2.13676358-cmake3.22.1
 
       - uses: subosito/flutter-action@v2
         with:
@@ -29,8 +46,8 @@ jobs:
 
       - name: Generate version
         run: |
-          NAME=0.13.25
-          BUILD=${{ github.run_number }}
+          NAME=0.13.27
+          BUILD=$(( ${{ github.run_number }} + 100 ))
           HASH=$(git rev-parse --short HEAD)
           printf "const appVersion = '%s+%s';\nconst appHash = '%s';\n" "$NAME" "$BUILD" "$HASH" > lib/version.dart
           echo "NAME=$NAME" >> $GITHUB_ENV
