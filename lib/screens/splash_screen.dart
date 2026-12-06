@@ -65,22 +65,19 @@ class _SplashScreenState extends State<SplashScreen> {
         );
       }
     } catch (e) {
-      print('splash error: $e');
       // Server or Network Error
-      _handleNetworkError();
+      _handleNetworkError(e);
     }
   }
 
-  void _handleNetworkError() {
+  void _handleNetworkError(Object e) {
     final now = DateTime.now();
-    if (_firstErrorTime == null) {
-      _firstErrorTime = now;
-    }
+    _firstErrorTime ??= now;
 
     // Show snackbar after 5 seconds of continuous errors
     if (now.difference(_firstErrorTime!) >= const Duration(seconds: 5) &&
         !_snackbarShowing) {
-      _showErrorSnackbar();
+      _showErrorSnackbar(e);
     }
 
     // Retry after 3 seconds
@@ -92,22 +89,22 @@ class _SplashScreenState extends State<SplashScreen> {
     });
   }
 
-  void _showErrorSnackbar() {
+  void _showErrorSnackbar(Object e) {
     _snackbarShowing = true;
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Bitte prüfe deine Internetverbindung oder warte, bis die Serverwartung abgeschlossen ist.',
+          'Bitte prüfe deine Internetverbindung oder warte, bis die Serverwartung abgeschlossen ist.\nFehler: $e',
           textAlign: TextAlign.center,
         ),
-        duration: Duration(seconds: 4),
+        duration: Duration(seconds: 10),
       ),
     );
 
     // Allow snackbar to be shown again after some time if error persists
-    Future.delayed(const Duration(seconds: 8), () {
+    Future.delayed(const Duration(seconds: 15), () {
       if (mounted) {
         _snackbarShowing = false;
       }

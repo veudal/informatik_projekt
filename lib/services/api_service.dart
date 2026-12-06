@@ -274,6 +274,43 @@ class ApiService {
     }
   }
 
+  /// Removes the user from their current family (`/families/leave`).
+  ///
+  /// Throws [ApiException] with a user-friendly message on failure. On
+  /// success the session cache is cleared, because every cached family
+  /// datum becomes stale once the membership ends.
+  Future<void> leaveFamily() async {
+    final http.Response response;
+    try {
+      response = await _call('POST', '/families/leave', ok: null);
+    } on SessionExpiredException {
+      rethrow;
+    } catch (error) {
+      throw ApiException('Netzwerkfehler beim Verlassen der Familie: $error', 0);
+    }
+
+    switch (response.statusCode) {
+      case 200 || 204:
+        // The membership ended, cached data is stale.
+        SessionCache.clear();
+        return;
+      case 400:
+        throw ApiException('Du gehörst keiner Familie an.', 400);
+      case 409:
+        throw ApiException(
+          'Du bist der letzte Admin der Familie. Übertrage deine '
+          'Admin-Rechte auf ein anderes Mitglied, bevor du gehst.',
+          409,
+        );
+      default:
+        throw ApiException(
+          'Familie konnte nicht verlassen werden '
+          '(Status: ${response.statusCode}).',
+          response.statusCode,
+        );
+    }
+  }
+
   /// The calendar and the member names are derived from the same endpoint.
   /// It is fetched once and cached; parallel callers share one request.
   Future<List<Map<String, dynamic>>> _familyMembers(String familyId) {
