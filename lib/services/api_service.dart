@@ -11,6 +11,7 @@ import '../models/goal_contribution.dart';
 import '../models/transaction.dart';
 import '../models/wallet.dart';
 import 'structs/join_request.dart';
+import 'session_cache.dart';
 
 class ApiService {
   final storage = const FlutterSecureStorage();
@@ -18,6 +19,11 @@ class ApiService {
 
   static const _jsonHeader = {'Content-Type': 'application/json'};
   static const _okOrCreated = {200, 201};
+
+  // In-flight member-list requests, so parallel callers (Home, Savings and
+  // the Calendar) share one request instead of three.
+  static final Map<String, Future<List<Map<String, dynamic>>>>
+  _pendingFamilyMembers = {};
 
   Future<Map<String, String>> _authorizationHeaders({
     bool includeJsonContentType = false,
@@ -106,7 +112,10 @@ class ApiService {
     return token != null && token.isNotEmpty;
   }
 
-  Future<void> logout() => storage.delete(key: AppConfig.storageTokenKey);
+  Future<void> logout() async {
+    SessionCache.clear();
+    await storage.delete(key: AppConfig.storageTokenKey);
+  }
 
   Future<bool> login(String email, String password) async {
     final response = await http.post(
@@ -179,6 +188,10 @@ class ApiService {
   );
 
   Future<Family?> getFamily() async {
+    // Fetched once by the splash screen; later callers reuse the cached one.
+    final cached = SessionCache.family;
+    if (cached != null) return cached;
+
     final response = await _call(
       'GET',
       '/family',
@@ -192,11 +205,19 @@ class ApiService {
 
     final decoded = jsonDecode(body);
     if (decoded == null) return null;
+
+    final Family family;
     if (decoded is List) {
-      return decoded.isEmpty ? null : Family.fromJson(decoded.first);
+      if (decoded.isEmpty) return null;
+      family = Family.fromJson(decoded.first);
+    } else if (decoded is Map<String, dynamic>) {
+      family = Family.fromJson(decoded);
+    } else {
+      throw const FormatException('Unexpected family data from server');
     }
-    if (decoded is Map<String, dynamic>) return Family.fromJson(decoded);
-    throw const FormatException('Unexpected family data from server');
+
+    SessionCache.setFamily(family);
+    return family;
   }
 
   Future<Family> createFamily(String name, String description) async {
@@ -207,7 +228,9 @@ class ApiService {
       ok: null,
     );
     if (_okOrCreated.contains(response.statusCode)) {
-      return Family.fromJson(jsonDecode(response.body));
+      final family = Family.fromJson(jsonDecode(response.body));
+      SessionCache.setFamily(family);
+      return family;
     }
 
     var message = 'Failed to create family';
@@ -234,6 +257,7 @@ class ApiService {
 
     switch (response.statusCode) {
       case 200 || 201 || 204:
+        SessionCache.clear(); // membership changed, cached data is stale
         return;
       case 404:
         throw FamilyJoinException(
@@ -250,34 +274,52 @@ class ApiService {
     }
   }
 
-  Future<List<CalendarEntry>> getCalendarEntries(String familyId) async {
-    final response = await _call(
-      'GET',
-      '/users/family/$familyId',
-      error: 'Kalender konnte nicht geladen werden',
-    );
-    return (jsonDecode(response.body) as List<dynamic>)
-        .where((member) => member['birthDate'] != null)
-        .map((member) => CalendarEntry.fromMember(member))
-        .toList();
+  /// The calendar and the member names are derived from the same endpoint.
+  /// It is fetched once and cached; parallel callers share one request.
+  Future<List<Map<String, dynamic>>> _familyMembers(String familyId) {
+    final cached = SessionCache.familyMembers(familyId);
+    if (cached != null) return Future.value(cached);
+
+    return _pendingFamilyMembers.putIfAbsent(familyId, () {
+      return _fetchFamilyMembers(familyId).whenComplete(() {
+        _pendingFamilyMembers.remove(familyId);
+      });
+    });
   }
 
-  Future<Map<String, String>> getFamilyMemberNames(String familyId) async {
+  Future<List<Map<String, dynamic>>> _fetchFamilyMembers(
+    String familyId,
+  ) async {
     final response = await _call(
       'GET',
       '/users/family/$familyId',
       error: 'Fehler beim Laden der Familienmitglieder',
     );
     final decoded = jsonDecode(response.body);
+    final members = decoded is List
+        ? decoded.whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+    SessionCache.setFamilyMembers(familyId, members);
+    return members;
+  }
+
+  Future<List<CalendarEntry>> getCalendarEntries(String familyId) async {
+    final members = await _familyMembers(familyId);
+    return members
+        .where((member) => member['birthDate'] != null)
+        .map(CalendarEntry.fromMember)
+        .toList();
+  }
+
+  Future<Map<String, String>> getFamilyMemberNames(String familyId) async {
+    final members = await _familyMembers(familyId);
     final names = <String, String>{};
-    if (decoded is List) {
-      for (final user in decoded.whereType<Map<String, dynamic>>()) {
-        final id = user['id']?.toString();
-        if (id == null) continue;
-        final firstName = user['firstName']?.toString().trim() ?? '';
-        final displayName = user['displayName']?.toString().trim() ?? '';
-        names[id] = firstName.isNotEmpty ? firstName : displayName;
-      }
+    for (final user in members) {
+      final id = user['id']?.toString();
+      if (id == null) continue;
+      final firstName = user['firstName']?.toString().trim() ?? '';
+      final displayName = user['displayName']?.toString().trim() ?? '';
+      names[id] = firstName.isNotEmpty ? firstName : displayName;
     }
     return names;
   }
@@ -550,13 +592,21 @@ class ApiService {
         : JoinRequest.fromJson(jsonDecode(response.body));
   }
 
-  Future<void> respondRedeemer(String id, bool accept) => _call(
-    'POST',
-    '/family/invite/respond-redeemer/$id',
-    body: {'accept': accept},
-  );
+  Future<void> respondRedeemer(String id, bool accept) async {
+    await _call(
+      'POST',
+      '/family/invite/respond-redeemer/$id',
+      body: {'accept': accept},
+    );
+    // The family members changed, cached data is stale.
+    SessionCache.clear();
+  }
 
-  Future<void> redeem(String id) => _call('POST', '/family/invite/redeem/$id');
+  Future<void> redeem(String id) async {
+    await _call('POST', '/family/invite/redeem/$id');
+    // The user joined a family, cached data is stale.
+    SessionCache.clear();
+  }
 
   Future<String> pollStatus(String id) async {
     final response = await _call('GET', '/family/invite/poll-status/$id');
