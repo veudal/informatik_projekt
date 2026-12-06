@@ -2,7 +2,7 @@ name: Android Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, Ziele]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
