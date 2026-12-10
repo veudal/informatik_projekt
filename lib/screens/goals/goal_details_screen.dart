@@ -271,7 +271,8 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             selected: controller.text == '$q',
                             // Beträge über dem Rest bis zum Ziel ausgrauen
-                            onSelected: isSubmitting || q * 100 > _remainingCents
+                            onSelected:
+                                isSubmitting || q * 100 > _remainingCents
                                 ? null
                                 : (_) => setDialog(() {
                                     controller.text = '$q';
@@ -378,9 +379,14 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
 
   Widget _buildHeaderCard(double remaining) {
     final theme = Theme.of(context);
-    final isActive = _goal.status == 'active';
-    final statusColor = isActive ? Colors.green : Colors.grey;
-    final goalReached = remaining <= 0 && _savedCents > 0;
+    final goalReached = _remainingCents == 0 && _goal.targetCents > 0;
+    // Abgelaufen: Frist vorbei, Ziel nicht erreicht -> keine Einzahlung mehr
+    final isExpired = !goalReached && _goal.isPastDeadline;
+    final (String statusLabel, Color statusColor) = goalReached
+        ? ('Erledigt', Colors.green)
+        : isExpired
+        ? ('Abgelaufen', Colors.grey)
+        : ('Offen', theme.colorScheme.primary);
 
     Widget infoChip(IconData icon, String label) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -419,7 +425,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    isActive ? 'Aktiv' : _goal.status,
+                    statusLabel,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -450,7 +456,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(value: _progress, minHeight: 10),
+              child: LinearProgressIndicator(value: _progress, minHeight: 16),
             ),
             const SizedBox(height: 8),
             Text(
@@ -461,6 +467,8 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
             Text(
               goalReached
                   ? 'Ziel erreicht! 🎉'
+                  : isExpired
+                  ? 'Zeitraum abgelaufen – Ziel nicht erreicht'
                   : 'Noch ${_euro(remaining * 100)} bis zum Ziel',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: goalReached ? Colors.green : Colors.grey,
@@ -470,11 +478,17 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                // Ziel erreicht -> keine weiteren Einzahlungen
-                onPressed: _remainingCents > 0 ? _showDepositDialog : null,
-                icon: const Icon(Icons.savings),
+                // Erreicht oder abgelaufen -> keine weiteren Einzahlungen
+                onPressed: goalReached || isExpired ? null : _showDepositDialog,
+                icon: Icon(
+                  isExpired ? Icons.timer_off_outlined : Icons.savings,
+                ),
                 label: Text(
-                  _remainingCents > 0 ? 'Einzahlen' : 'Ziel erreicht',
+                  goalReached
+                      ? 'Ziel erreicht'
+                      : isExpired
+                      ? 'Abgelaufen'
+                      : 'Einzahlen',
                 ),
               ),
             ),

@@ -29,6 +29,30 @@ class Goal {
     return (currentCents / targetCents).clamp(0.0, 1.0);
   }
 
+  /// Zielbetrag vollständig eingezahlt.
+  bool get isReached => targetCents > 0 && currentCents >= targetCents;
+
+  /// Einzahlungszeitraum vorbei (das Enddatum selbst zählt noch dazu).
+  bool get isPastDeadline {
+    final d = deadline;
+    if (d == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return today.isAfter(DateTime(d.year, d.month, d.day));
+  }
+
+  /// Offen, erledigt oder abgelaufen.
+  /// Erreichte Ziele sind immer erledigt: Nach Ablauf kann nicht mehr
+  /// eingezahlt werden, ein erreichtes Ziel wurde also rechtzeitig erreicht.
+  GoalState get state {
+    if (isReached) return GoalState.done;
+    if (isPastDeadline) return GoalState.expired;
+    return GoalState.open;
+  }
+
+  /// Nur offene Ziele nehmen noch Einzahlungen an.
+  bool get acceptsDeposits => state == GoalState.open;
+
   factory Goal.fromJson(Map<String, dynamic> json) {
     final deadline = json['deadline'];
     final createdAt = json['createdAt'];
@@ -41,12 +65,17 @@ class Goal {
       targetCents: (json['targetCents'] as num?)?.toInt() ?? 0,
       currentCents: (json['currentCents'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? 'active',
-      deadline: deadline != null ? DateTime.tryParse(deadline.toString()) : null,
+      deadline: deadline != null
+          ? DateTime.tryParse(deadline.toString())
+          : null,
       participantIds: participants is List
           ? participants.map((p) => p.toString()).toList()
           : const [],
-      createdAt:
-          createdAt != null ? DateTime.tryParse(createdAt.toString()) : null,
+      createdAt: createdAt != null
+          ? DateTime.tryParse(createdAt.toString())
+          : null,
     );
   }
 }
+
+enum GoalState { open, done, expired }

@@ -260,20 +260,51 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ziele')),
-      floatingActionButton: _family == null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _showAddGoalDialog,
-              icon: const Icon(Icons.add),
-              label: const Text('Hinzufügen'),
-            ),
-      body: _buildBody(),
+    final open = _goalsIn(GoalState.open);
+    final done = _goalsIn(GoalState.done);
+    final expired = _goalsIn(GoalState.expired);
+    final showTabs = !_isLoading && _error == null && _family != null;
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Ziele'),
+          bottom: showTabs
+              ? TabBar(
+                  tabs: [
+                    Tab(text: 'Offen (${open.length})'),
+                    Tab(text: 'Erledigt (${done.length})'),
+                    Tab(text: 'Abgelaufen (${expired.length})'),
+                  ],
+                )
+              : null,
+        ),
+        floatingActionButton: _family == null
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: _showAddGoalDialog,
+                icon: const Icon(Icons.add),
+                label: const Text('Hinzufügen'),
+              ),
+        body: showTabs
+            ? TabBarView(
+                children: [
+                  _buildGoalList(open, GoalState.open),
+                  _buildGoalList(done, GoalState.done),
+                  _buildGoalList(expired, GoalState.expired),
+                ],
+              )
+            : _buildStatusBody(),
+      ),
     );
   }
 
-  Widget _buildBody() {
+  List<Goal> _goalsIn(GoalState state) =>
+      _goals.where((g) => g.state == state).toList();
+
+  /// Laden, Fehler oder keine Familie (dann ohne Tabs).
+  Widget _buildStatusBody() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -285,10 +316,15 @@ class _SavingsScreenState extends State<SavingsScreen> {
         ),
       );
     }
-    if (_family == null) {
-      return const Center(child: Text('Du bist keiner Familie zugeordnet.'));
-    }
-    if (_goals.isEmpty) {
+    return const Center(child: Text('Du bist keiner Familie zugeordnet.'));
+  }
+
+  Widget _buildGoalList(List<Goal> goals, GoalState state) {
+    if (goals.isEmpty) {
+      // Noch gar keine Ziele: große Einladung im Tab "Offen"
+      final Widget empty = state == GoalState.open && _goals.isEmpty
+          ? _EmptyGoals(onCreate: _showAddGoalDialog)
+          : _EmptyTab(state: state);
       return RefreshIndicator(
         onRefresh: _load,
         child: LayoutBuilder(
@@ -296,7 +332,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: _EmptyGoals(onCreate: _showAddGoalDialog),
+              child: empty,
             ),
           ),
         ),
@@ -306,53 +342,163 @@ class _SavingsScreenState extends State<SavingsScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         // Platz unten, damit der Button die letzte Karte nicht verdeckt
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: _goals.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _buildGoalCard(_goals[index]),
+        itemCount: goals.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 16),
+        itemBuilder: (context, index) => _buildGoalCard(goals[index]),
       ),
     );
   }
 
+  /// Kurzer Text zur Frist, z. B. "Noch 5 Tage" oder "Abgelaufen am 01.02.2026".
+  String? _deadlineText(Goal goal) {
+    final d = goal.deadline;
+    if (d == null) return null;
+    switch (goal.state) {
+      case GoalState.done:
+        return 'Frist: ${_formatDate(d)}';
+      case GoalState.expired:
+        return 'Abgelaufen am ${_formatDate(d)}';
+      case GoalState.open:
+        final now = DateTime.now();
+        final days = DateTime(
+          d.year,
+          d.month,
+          d.day,
+        ).difference(DateTime(now.year, now.month, now.day)).inDays;
+        if (days == 0) return 'Endet heute';
+        if (days == 1) return 'Noch 1 Tag';
+        return 'Noch $days Tage · bis ${_formatDate(d)}';
+    }
+  }
+
   Widget _buildGoalCard(Goal goal) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    // Alle Tabs sehen gleich aus – der Tab selbst zeigt den Status.
+    final Color accent = colors.primary;
+    const IconData icon = Icons.savings_outlined;
+    final percent = (goal.progress * 100).round();
+    final deadlineText = _deadlineText(goal);
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openGoal(goal),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: accent.withValues(alpha: 0.12),
+                    child: Icon(icon, color: accent),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Text(
-                      goal.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          goal.name.isEmpty ? 'Unbenanntes Ziel' : goal.name,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (deadlineText != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            deadlineText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   const Icon(Icons.chevron_right),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: goal.progress,
-                  minHeight: 8,
+                  minHeight: 16,
+                  color: accent,
+                  backgroundColor: accent.withValues(alpha: 0.15),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${_formatEuro(goal.currentCents)} von '
-                '${_formatEuro(goal.targetCents)} erreicht',
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_formatEuro(goal.currentCents)} von '
+                      '${_formatEuro(goal.targetCents)}',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ),
+                  Text(
+                    '$percent %',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Leerer Tab "Erledigt"/"Abgelaufen" bzw. "Offen", wenn es nur andere Ziele gibt.
+class _EmptyTab extends StatelessWidget {
+  const _EmptyTab({required this.state});
+
+  final GoalState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (IconData icon, String text) = switch (state) {
+      GoalState.open => (Icons.flag_outlined, 'Keine offenen Ziele.'),
+      GoalState.done => (
+        Icons.emoji_events_outlined,
+        'Noch keine Ziele erreicht.',
+      ),
+      GoalState.expired => (
+        Icons.timer_off_outlined,
+        'Keine abgelaufenen Ziele.',
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 56, color: theme.colorScheme.outline),
+          const SizedBox(height: 16),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
