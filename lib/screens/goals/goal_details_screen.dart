@@ -92,6 +92,19 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
 
   int get _savedCents => _contributions.fold(0, (s, c) => s + c.amountCents);
 
+  /// Betrag, der bis zum Zielbetrag noch fehlt (nie negativ).
+  int get _remainingCents => max(0, _goal.targetCents - _savedCents);
+
+  /// Fehlertext für das Betragsfeld oder null, wenn der Betrag gültig ist.
+  String? _validateDeposit(String? input) {
+    final cents = _parseCents(input ?? '');
+    if (cents == null) return 'Bitte gültigen Betrag eingeben';
+    if (cents > _remainingCents) {
+      return 'Zu viel – bis zum Ziel fehlen nur noch ${_euro(_remainingCents)}';
+    }
+    return null;
+  }
+
   double get _progress => _goal.targetCents <= 0
       ? 0
       : (_savedCents / _goal.targetCents).clamp(0.0, 1.0);
@@ -235,14 +248,16 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
+                      // Warnung erscheint direkt beim Tippen
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      decoration: InputDecoration(
                         labelText: 'Betrag (€)',
                         hintText: 'z. B. 2,50',
-                        border: OutlineInputBorder(),
+                        helperText:
+                            'Noch offen bis zum Ziel: ${_euro(_remainingCents)}',
+                        border: const OutlineInputBorder(),
                       ),
-                      validator: (v) => _parseCents(v ?? '') == null
-                          ? 'Bitte gültigen Betrag eingeben'
-                          : null,
+                      validator: _validateDeposit,
                     ),
                     const SizedBox(height: 20),
                     Wrap(
@@ -255,7 +270,8 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
                             showCheckmark: true,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             selected: controller.text == '$q',
-                            onSelected: isSubmitting
+                            // Beträge über dem Rest bis zum Ziel ausgrauen
+                            onSelected: isSubmitting || q * 100 > _remainingCents
                                 ? null
                                 : (_) => setDialog(() {
                                     controller.text = '$q';
@@ -454,9 +470,12 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _showDepositDialog,
+                // Ziel erreicht -> keine weiteren Einzahlungen
+                onPressed: _remainingCents > 0 ? _showDepositDialog : null,
                 icon: const Icon(Icons.savings),
-                label: const Text('Einzahlen'),
+                label: Text(
+                  _remainingCents > 0 ? 'Einzahlen' : 'Ziel erreicht',
+                ),
               ),
             ),
           ],
