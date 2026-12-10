@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 class AppConfig {
   // true = localhost, false = Render backend.
-  static const bool useLocalhost = false;
+  static const bool useLocalhost = true;
 
   static const String apiBaseUrl = (kDebugMode && useLocalhost)
       ? 'http://localhost:1337/api'

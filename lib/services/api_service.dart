@@ -397,6 +397,40 @@ class ApiService {
     error: 'Failed to create family wallet',
   );
 
+  /// Lädt alle Buchungen eines Kontos und berechnet daraus den Kontostand.
+  /// Beträge sind aus Sicht des Kontos vorzeichenbehaftet (+ Zufluss, - Abfluss),
+  /// sortiert nach Datum. Home und Kontodetails nutzen beide diese Methode,
+  /// damit sie immer denselben Kontostand anzeigen.
+  Future<({int balanceCents, List<Transaction> transactions})> loadWalletLedger(
+    String walletId, {
+    required bool isFamilyWallet,
+  }) async {
+    final List<Transaction> transactions;
+    if (isFamilyWallet) {
+      final results = await Future.wait([
+        getTransactionsByFamilyWallet(walletId),
+        getExternalTransfers(walletId),
+      ]);
+      // Überweisung an ein Mitglied ist dort als Gutschrift (+) gespeichert
+      // -> für das Familienkonto ein Abfluss (-)
+      final memberTransfers = results[0].map(
+        (tx) => Transaction(
+          id: tx.id,
+          amountCents: -tx.amountCents,
+          kind: tx.kind,
+          note: tx.note,
+          createdAt: tx.createdAt,
+        ),
+      );
+      transactions = [...memberTransfers, ...results[1]];
+    } else {
+      transactions = await getTransactionsByWallet(walletId);
+    }
+    transactions.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final balance = transactions.fold<int>(0, (sum, tx) => sum + tx.amountCents);
+    return (balanceCents: balance, transactions: transactions);
+  }
+
   Future<int> getWalletBalance(String walletId) async {
     final response = await _call(
       'GET',

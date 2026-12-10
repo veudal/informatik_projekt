@@ -52,6 +52,21 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   final ApiService _apiService = ApiService();
   late Future<Map<String, dynamic>> _walletData;
 
+  /// Zuletzt geladener Kontostand (für die Prüfung vor Abbuchungen).
+  int? _balanceCents;
+
+  /// Ein Konto darf nicht ins Minus gehen: zeigt eine Meldung und liefert
+  /// true, wenn [amountCents] den aktuellen Kontostand übersteigt.
+  bool _exceedsBalance(int amountCents) {
+    final balance = _balanceCents;
+    if (balance == null || amountCents <= balance) return false;
+    final available = ((balance < 0 ? 0 : balance) / 100)
+        .toStringAsFixed(2)
+        .replaceAll('.', ',');
+    _showSnack('Nicht genügend Guthaben. Verfügbar: $available €', error: true);
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -67,42 +82,15 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   /// Liefert Saldo und Transaktionen. Alle Beträge sind aus Sicht
   /// des angezeigten Kontos vorzeichenbehaftet (+ Zufluss, - Abfluss).
   Future<Map<String, dynamic>> _fetchData() async {
-    if (widget.isFamilyWallet) {
-      final results = await Future.wait([
-        _apiService.getTransactionsByFamilyWallet(widget.walletId),
-        _apiService.getExternalTransfers(widget.walletId),
-      ]);
-
-      // Überweisung eines Mitglieds ist dort negativ -> für das Familienkonto ein Zufluss
-      final memberTransfers = results[0]
-          .map(
-            (tx) => Transaction(
-              id: tx.id,
-              amountCents: -tx.amountCents,
-              kind: tx.kind,
-              note: tx.note,
-              createdAt: tx.createdAt,
-            ),
-          )
-          .toList();
-      final transactions = [...memberTransfers, ...results[1]]
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      final balance = transactions.fold<int>(
-        0,
-        (sum, tx) => sum + tx.amountCents,
-      );
-      return {'balance': balance, 'transactions': transactions};
-    }
-
-    // Für Einzelkonten:
-    final balance = await _apiService.getWalletBalance(widget.walletId);
-    final transactions = await _apiService.getTransactionsByWallet(
+    final ledger = await _apiService.loadWalletLedger(
       widget.walletId,
+      isFamilyWallet: widget.isFamilyWallet,
     );
-
-    transactions.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return {'balance': balance, 'transactions': transactions};
+    _balanceCents = ledger.balanceCents;
+    return {
+      'balance': ledger.balanceCents,
+      'transactions': ledger.transactions,
+    };
   }
 
   List<FlSpot> _generateChartData(
@@ -272,6 +260,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                                 error: true);
                             return;
                           }
+                          if (_exceedsBalance(amountCents)) return;
                           final target = selectedTargetWallet!;
                           final note = noteController.text.isEmpty
                               ? 'Überweisung'
@@ -437,6 +426,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                             _showSnack('Bitte eine Bank angeben', error: true);
                             return;
                           }
+                          // Auszahlungen dürfen das Familienkonto nicht ins Minus bringen
+                          if (!isDeposit && _exceedsBalance(amountCents)) return;
 
                           setStateDialog(() => isSubmitting = true);
                           try {

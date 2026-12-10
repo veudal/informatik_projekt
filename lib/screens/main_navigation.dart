@@ -16,13 +16,24 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    TasksScreen(),
-    SavingsScreen(),
-    NotificationsScreen(),
-    SettingsScreen(),
+  /// Wird bei jedem Wechsel auf den Home-Tab erhöht, damit Home die
+  /// Kontostände neu lädt (der IndexedStack hält den Screen sonst mit
+  /// den beim Start geladenen Daten am Leben).
+  final ValueNotifier<int> _homeRefresh = ValueNotifier(0);
+
+  late final List<Widget> _screens = [
+    HomeScreen(refreshSignal: _homeRefresh),
+    const TasksScreen(),
+    const SavingsScreen(),
+    const NotificationsScreen(),
+    const SettingsScreen(),
   ];
+
+  @override
+  void dispose() {
+    _homeRefresh.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +42,7 @@ class _MainNavigationState extends State<MainNavigation> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
+          if (index == 0) _homeRefresh.value++;
           setState(() {
             _selectedIndex = index;
           });

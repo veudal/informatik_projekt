@@ -7,7 +7,10 @@ import '../calendar/calendar.dart';
 import '../wallet_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.refreshSignal});
+
+  /// Löst bei jeder Änderung ein Neuladen der Kontostände aus.
+  final Listenable? refreshSignal;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -16,12 +19,43 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ApiService _apiService = ApiService();
   late Future<_HomeData> _homeData;
+  // Zuletzt erfolgreich geladene Daten: beim Aktualisieren weiter anzeigen
+  // statt kurz einen Ladekreis einzublenden.
+  _HomeData? _lastData;
   bool _isCreatingFamilyWallet = false;
 
   @override
   void initState() {
     super.initState();
     _homeData = _loadHomeData();
+    widget.refreshSignal?.addListener(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_refresh);
+      widget.refreshSignal?.addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshSignal?.removeListener(_refresh);
+    super.dispose();
+  }
+
+  /// Lädt Familie und Kontostände neu.
+  Future<void> _refresh() {
+    if (!mounted) return Future.value();
+    final future = _loadHomeData();
+    // Block-Body: setState darf kein Future zurückgeben (Pfeil-Syntax würde
+    // den Wert der Zuweisung – das Future – zurückgeben).
+    setState(() {
+      _homeData = future;
+    });
+    return future.then((_) {}, onError: (_) {});
   }
 
   Future<_HomeData> _loadHomeData() async {
@@ -48,26 +82,37 @@ class _HomeScreenState extends State<HomeScreen> {
       // Namen sind nur für die Anzeige – bei Fehler "Einzelkonto" ohne Namen anzeigen
     }
 
-    final memberAccounts = await Future.wait(
-      wallets.first.map((wallet) async {
-        final balance = await _apiService.getWalletBalance(wallet.id);
-        return _AccountData(wallet: wallet, balanceCents: balance);
-      }),
-    );
-    final familyAccounts = wallets.last
-        .map(
-          (wallet) =>
-              _AccountData(wallet: wallet, balanceCents: wallet.balanceCents),
-        )
-        .toList();
+    // Kontostände genauso berechnen wie in den Kontodetails (aus den Buchungen),
+    // statt gespeicherte Werte vom Server zu übernehmen, die veraltet sein können.
+    Future<_AccountData> withBalance(
+      WalletAccount wallet, {
+      required bool isFamilyWallet,
+    }) async {
+      final ledger = await _apiService.loadWalletLedger(
+        wallet.id,
+        isFamilyWallet: isFamilyWallet,
+      );
+      return _AccountData(wallet: wallet, balanceCents: ledger.balanceCents);
+    }
 
-    return _HomeData(
+    final results = await Future.wait([
+      Future.wait(wallets.last.map((w) => withBalance(w, isFamilyWallet: true))),
+      Future.wait(
+        wallets.first.map((w) => withBalance(w, isFamilyWallet: false)),
+      ),
+    ]);
+    final familyAccounts = results.first;
+    final memberAccounts = results.last;
+
+    final result = _HomeData(
       family: family,
       familyWalletId: familyAccounts.firstOrNull?.wallet.id,
       accounts: [...familyAccounts, ...memberAccounts],
       memberNames: memberNames,
       userName: userName,
     );
+    _lastData = result;
+    return result;
   }
 
   Future<void> _createFamilyWallet(Family family) async {
@@ -80,9 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'Familienkonto ${family.name}',
       );
       if (!mounted) return;
-      setState(() {
-        _homeData = _loadHomeData();
-      });
+      _refresh();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,36 +147,54 @@ class _HomeScreenState extends State<HomeScreen> {
     return FutureBuilder<_HomeData>(
       future: _homeData,
       builder: (context, snapshot) {
-        final familyName = snapshot.data?.family?.name ?? 'Konten';
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+        // Während des Neuladens die letzten Daten stehen lassen
+        final data = isLoading ? _lastData : snapshot.data;
+        final familyName = data?.family?.name ?? 'Konten';
         return Scaffold(
           appBar: AppBar(title: Text(familyName)),
-          body: _buildBody(snapshot),
+          body: RefreshIndicator(
+            onRefresh: _refresh,
+            child: _buildBody(snapshot, data, isLoading),
+          ),
         );
       },
     );
   }
 
-  Widget _buildBody(AsyncSnapshot<_HomeData> snapshot) {
-    if (snapshot.connectionState == ConnectionState.waiting) {
+  Widget _buildBody(
+    AsyncSnapshot<_HomeData> snapshot,
+    _HomeData? data,
+    bool isLoading,
+  ) {
+    if (isLoading && data == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (snapshot.hasError) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Konten konnten nicht geladen werden: ${snapshot.error}'),
-        ),
+    if (!isLoading && snapshot.hasError) {
+      // Scrollbar, damit "Ziehen zum Aktualisieren" auch hier funktioniert
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text('Konten konnten nicht geladen werden: ${snapshot.error}'),
+        ],
       );
     }
 
-    final data = snapshot.data!;
-    if (data.family == null) {
-      return const Center(child: Text('Du bist keiner Familie zugeordnet.'));
+    if (data == null || data.family == null) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: const [
+          Center(child: Text('Du bist keiner Familie zugeordnet.')),
+        ],
+      );
     }
     // Greeting, accounts, optional family wallet setup, and the calendar as last item.
     final itemCount =
         data.accounts.length + (data.familyWalletId == null ? 1 : 0) + 2;
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       itemCount: itemCount,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
@@ -211,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ).then((_) {
                 // Salden nach Rückkehr aktualisieren
-                if (mounted) setState(() => _homeData = _loadHomeData());
+                _refresh();
               });
             },
           ),
