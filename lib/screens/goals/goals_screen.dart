@@ -353,6 +353,52 @@ class _SavingsScreenState extends State<SavingsScreen> {
   }
 
   /// Kurzer Text zur Frist, z. B. "Noch 5 Tage" oder "Abgelaufen am 01.02.2026".
+  /// Ziel, dessen Geld gerade abgeholt wird (sperrt weitere Klicks).
+  String? _collectingGoalId;
+
+  Future<void> _collectGoal(Goal goal) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Geld abholen?'),
+        content: Text(
+          '${_formatEuro(goal.currentCents)} aus „${goal.name}“ werden auf '
+          'das Familienkonto gebucht. Das kann nicht rückgängig gemacht werden.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Abholen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _collectingGoalId = goal.id;
+    });
+    try {
+      await _apiService.collectGoal(goal.id);
+      _showSnack(
+        '${_formatEuro(goal.currentCents)} auf das Familienkonto gebucht',
+      );
+      await _load();
+    } catch (e) {
+      _showSnack('$e', error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _collectingGoalId = null;
+        });
+      }
+    }
+  }
+
   String? _deadlineText(Goal goal) {
     final d = goal.deadline;
     if (d == null) return null;
@@ -456,6 +502,49 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   ),
                 ],
               ),
+              if (goal.canCollect) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _collectingGoalId == null
+                        ? () => _collectGoal(goal)
+                        : null,
+                    icon: _collectingGoalId == goal.id
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.account_balance_wallet_outlined),
+                    label: Text(
+                      'Geld abholen (${_formatEuro(goal.currentCents)})',
+                    ),
+                  ),
+                ),
+              ] else if (goal.isCollected || goal.isRefunded) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        goal.isCollected
+                            ? 'Auf das Familienkonto abgeholt'
+                            : 'An die Einzahler zurückgezahlt',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

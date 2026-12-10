@@ -286,7 +286,10 @@ class ApiService {
     } on SessionExpiredException {
       rethrow;
     } catch (error) {
-      throw ApiException('Netzwerkfehler beim Verlassen der Familie: $error', 0);
+      throw ApiException(
+        'Netzwerkfehler beim Verlassen der Familie: $error',
+        0,
+      );
     }
 
     switch (response.statusCode) {
@@ -427,7 +430,10 @@ class ApiService {
       transactions = await getTransactionsByWallet(walletId);
     }
     transactions.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final balance = transactions.fold<int>(0, (sum, tx) => sum + tx.amountCents);
+    final balance = transactions.fold<int>(
+      0,
+      (sum, tx) => sum + tx.amountCents,
+    );
     return (balanceCents: balance, transactions: transactions);
   }
 
@@ -546,6 +552,24 @@ class ApiService {
       final bank = json['bankName']?.toString() ?? 'Externe Bank';
       final note = json['note']?.toString() ?? '';
       final isDeposit = amount >= 0;
+      final createdAt = DateTime.parse(
+        json['createdAt'] ?? DateTime.now().toIso8601String(),
+      );
+      // Abgeholtes Sparziel (vom Backend mit Absender "Sparziel" gebucht)
+      if (isDeposit && bank == 'Sparziel') {
+        // Notiz hat das Format "<Ziel-ID>|<Zielname>" – nur den Namen anzeigen
+        final sep = note.indexOf('|');
+        final goalName = sep >= 0 ? note.substring(sep + 1) : note;
+        return Transaction(
+          id: json['id']?.toString() ?? '',
+          amountCents: amount.toInt(),
+          kind: 'goal_payout',
+          note: goalName.isEmpty
+              ? 'Sparziel abgeholt'
+              : 'Sparziel „$goalName“ abgeholt',
+          createdAt: createdAt,
+        );
+      }
       return Transaction(
         id: json['id']?.toString() ?? '',
         amountCents: amount.toInt(),
@@ -557,6 +581,14 @@ class ApiService {
         ),
       );
     }).toList();
+  }
+
+  /// Bucht das gesammelte Geld eines erreichten Ziels auf das Familienkonto.
+  Future<void> collectGoal(String goalId) async {
+    final response = await _call('POST', '/goals/$goalId/collect', ok: null);
+    if (!_okOrCreated.contains(response.statusCode)) {
+      throw ApiException(_errorMessage(response), response.statusCode);
+    }
   }
 
   Future<List<Goal>> getGoalsForFamily(String familyId) async {

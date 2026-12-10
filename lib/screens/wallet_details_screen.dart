@@ -120,11 +120,19 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     switch (tx.kind) {
       case 'transfer':
       case 'member_transfer':
-        return tx.amountCents >= 0 ? 'Überweisung erhalten' : 'Überweisung gesendet';
+        return tx.amountCents >= 0
+            ? 'Überweisung erhalten'
+            : 'Überweisung gesendet';
       case 'external_deposit':
         return 'Einzahlung';
       case 'external_withdrawal':
         return 'Auszahlung';
+      case 'goal_payout':
+        return 'Sparziel abgeholt';
+      case 'goal_contribution':
+        return 'Einzahlung in Sparziel';
+      case 'goal_refund':
+        return 'Rückzahlung Sparziel';
       default:
         return tx.kind.toUpperCase();
     }
@@ -166,8 +174,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
       }
     } catch (_) {}
 
-    WalletAccount? selectedTargetWallet =
-        availableWallets.isNotEmpty ? availableWallets.first : null;
+    WalletAccount? selectedTargetWallet = availableWallets.isNotEmpty
+        ? availableWallets.first
+        : null;
 
     if (!mounted) return;
 
@@ -253,11 +262,14 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                   onPressed: isSubmitting || selectedTargetWallet == null
                       ? null
                       : () async {
-                          final amountCents =
-                              _parseAmountCents(amountController.text);
+                          final amountCents = _parseAmountCents(
+                            amountController.text,
+                          );
                           if (amountCents == null) {
-                            _showSnack('Bitte einen gültigen Betrag eingeben',
-                                error: true);
+                            _showSnack(
+                              'Bitte einen gültigen Betrag eingeben',
+                              error: true,
+                            );
                             return;
                           }
                           if (_exceedsBalance(amountCents)) return;
@@ -412,11 +424,14 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                   onPressed: isSubmitting
                       ? null
                       : () async {
-                          final amountCents =
-                              _parseAmountCents(amountController.text);
+                          final amountCents = _parseAmountCents(
+                            amountController.text,
+                          );
                           if (amountCents == null) {
-                            _showSnack('Bitte einen gültigen Betrag eingeben',
-                                error: true);
+                            _showSnack(
+                              'Bitte einen gültigen Betrag eingeben',
+                              error: true,
+                            );
                             return;
                           }
                           final bankName = selectedBank == otherBankValue
@@ -427,7 +442,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                             return;
                           }
                           // Auszahlungen dürfen das Familienkonto nicht ins Minus bringen
-                          if (!isDeposit && _exceedsBalance(amountCents)) return;
+                          if (!isDeposit && _exceedsBalance(amountCents)) {
+                            return;
+                          }
 
                           setStateDialog(() => isSubmitting = true);
                           try {
@@ -444,9 +461,11 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                               Navigator.pop(dialogContext);
                             }
                             _loadWalletData();
-                            _showSnack(isDeposit
-                                ? 'Einzahlung von $bankName gebucht'
-                                : 'Auszahlung an $bankName gebucht');
+                            _showSnack(
+                              isDeposit
+                                  ? 'Einzahlung von $bankName gebucht'
+                                  : 'Auszahlung an $bankName gebucht',
+                            );
                           } catch (e) {
                             setStateDialog(() => isSubmitting = false);
                             _showSnack('Fehler: $e', error: true);
@@ -629,8 +648,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                     itemCount: reversedTransactions.length,
                     itemBuilder: (context, index) {
                       final tx = reversedTransactions[index];
-                      final amountEuro = (tx.amountCents / 100)
-                          .toStringAsFixed(2);
+                      final amountEuro = (tx.amountCents / 100).toStringAsFixed(
+                        2,
+                      );
                       final isPositive = tx.amountCents >= 0;
                       final isExternal = tx.kind.startsWith('external_');
 
@@ -646,7 +666,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                                 ? Colors.green.shade100
                                 : Colors.red.shade100,
                             child: Icon(
-                              isExternal
+                              tx.kind.startsWith('goal_')
+                                  ? Icons.savings
+                                  : isExternal
                                   ? Icons.account_balance
                                   : (isPositive
                                         ? Icons.arrow_downward
