@@ -21,19 +21,39 @@ class _MainNavigationState extends State<MainNavigation> {
   /// den beim Start geladenen Daten am Leben).
   final ValueNotifier<int> _homeRefresh = ValueNotifier(0);
 
+  /// Lädt die Benachrichtigungen beim Wechsel auf deren Tab neu.
+  final ValueNotifier<int> _notificationsRefresh = ValueNotifier(0);
+
+  /// Anzahl ungelesener Benachrichtigungen für das Badge.
+  final ValueNotifier<int> _unreadNotifications = ValueNotifier(0);
+
   late final List<Widget> _screens = [
     HomeScreen(refreshSignal: _homeRefresh),
     const TasksScreen(),
     const SavingsScreen(),
-    const NotificationsScreen(),
+    NotificationsScreen(
+      refreshSignal: _notificationsRefresh,
+      unreadCount: _unreadNotifications,
+    ),
     const SettingsScreen(),
   ];
 
   @override
   void dispose() {
     _homeRefresh.dispose();
+    _notificationsRefresh.dispose();
+    _unreadNotifications.dispose();
     super.dispose();
   }
+
+  Widget _notificationIcon(IconData icon) => ValueListenableBuilder<int>(
+    valueListenable: _unreadNotifications,
+    builder: (_, count, _) => Badge(
+      isLabelVisible: count > 0,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: Icon(icon),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -43,37 +63,38 @@ class _MainNavigationState extends State<MainNavigation> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           if (index == 0) _homeRefresh.value++;
+          if (index == 3) _notificationsRefresh.value++;
           setState(() {
             _selectedIndex = index;
           });
         },
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Home',
             tooltip: '',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.assignment_outlined),
             selectedIcon: Icon(Icons.assignment),
             label: 'Aufgaben',
             tooltip: '',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.savings_outlined),
             selectedIcon: Icon(Icons.savings),
             label: 'Ziele',
             tooltip: '',
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_outlined),
-            selectedIcon: Icon(Icons.notifications),
+            icon: _notificationIcon(Icons.notifications_outlined),
+            selectedIcon: _notificationIcon(Icons.notifications),
             label: 'Benachrichtigungen',
             tooltip: '',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: 'Profil',

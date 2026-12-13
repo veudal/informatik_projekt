@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import '../models/app_notification.dart';
 import '../models/calendar_entry.dart';
 import '../models/family.dart';
 import '../models/goal.dart';
@@ -656,6 +657,27 @@ class ApiService {
     }
     throw ApiException(_errorMessage(response), response.statusCode);
   }
+
+  /// Alle Benachrichtigungen des angemeldeten Benutzers, neueste zuerst.
+  Future<List<AppNotification>> getNotifications() async {
+    final response = await _call(
+      'GET',
+      '/notifications',
+      error: 'Fehler beim Laden der Benachrichtigungen',
+    );
+    return _jsonList(
+      response,
+      'notification',
+      lenient: true,
+    ).map(AppNotification.fromJson).toList();
+  }
+
+  /// Markiert eine Benachrichtigung als gelesen (beim Öffnen).
+  Future<void> markNotificationRead(String id) => _call(
+    'POST',
+    '/notifications/$id/read',
+    error: 'Fehler beim Markieren der Benachrichtigung',
+  );
 
   String _errorMessage(http.Response response) {
     try {
