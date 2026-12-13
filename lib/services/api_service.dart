@@ -352,6 +352,15 @@ class ApiService {
         .toList();
   }
 
+  /// Deadlines of all goals of the family that have one.
+  Future<List<CalendarEntry>> getGoalDeadlineEntries(String familyId) async {
+    final goals = await getGoalsForFamily(familyId);
+    return goals
+        .where((goal) => goal.deadline != null)
+        .map(CalendarEntry.fromGoal)
+        .toList();
+  }
+
   Future<Map<String, String>> getFamilyMemberNames(String familyId) async {
     final members = await _familyMembers(familyId);
     final names = <String, String>{};

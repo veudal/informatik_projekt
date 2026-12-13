@@ -96,7 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final results = await Future.wait([
-      Future.wait(wallets.last.map((w) => withBalance(w, isFamilyWallet: true))),
+      Future.wait(
+        wallets.last.map((w) => withBalance(w, isFamilyWallet: true)),
+      ),
       Future.wait(
         wallets.first.map((w) => withBalance(w, isFamilyWallet: false)),
       ),
@@ -203,7 +205,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (index == itemCount - 1) {
           return Padding(
             padding: const EdgeInsets.only(top: 24),
-            child: Calendar(familyId: data.family!.id),
+            child: Calendar(
+              familyId: data.family!.id,
+              refreshSignal: widget.refreshSignal,
+            ),
           );
         }
         final i = index - 1; // index 0 is the greeting

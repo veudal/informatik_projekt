@@ -11,7 +11,11 @@ class Calendar extends StatefulWidget {
     this.entries = const [],
     this.today,
     this.apiService,
+    this.refreshSignal,
   });
+
+  /// Reloads the entries, e.g. after a deposit changed a goal's progress.
+  final Listenable? refreshSignal;
 
   /// Without a family id, nothing is loaded from the backend.
   final String? familyId;
@@ -39,26 +43,62 @@ class _CalendarState extends State<Calendar> {
   @override
   void initState() {
     super.initState();
+    widget.refreshSignal?.addListener(_loadEntries);
     _loadEntries();
   }
 
+  @override
+  void didUpdateWidget(Calendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      oldWidget.refreshSignal?.removeListener(_loadEntries);
+      widget.refreshSignal?.addListener(_loadEntries);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshSignal?.removeListener(_loadEntries);
+    super.dispose();
+  }
+
+  /// Birthdays and goal deadlines are loaded independently, so one failing
+  /// request doesn't hide the other entries.
   Future<void> _loadEntries() async {
     final familyId = widget.familyId;
     if (familyId == null) return;
 
-    try {
-      final apiService = widget.apiService ?? ApiService();
-      final entries = await apiService.getCalendarEntries(familyId);
-      if (!mounted) return;
-      setState(() {
-        _loadedEntries = entries;
-      });
-    } catch (error) {
-      // The calendar stays usable, it just has no entries.
-      if (!mounted) return;
+    final apiService = widget.apiService ?? ApiService();
+    final failed = <String>[];
+
+    Future<List<CalendarEntry>> load(
+      Future<List<CalendarEntry>> request,
+      String what,
+    ) async {
+      try {
+        return await request;
+      } catch (_) {
+        failed.add(what);
+        return const [];
+      }
+    }
+
+    final results = await Future.wait([
+      load(apiService.getCalendarEntries(familyId), 'Geburtstage'),
+      load(apiService.getGoalDeadlineEntries(familyId), 'Ziel-Deadlines'),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _loadedEntries = [...results[0], ...results[1]];
+    });
+
+    // The calendar stays usable, it just misses some entries.
+    if (failed.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Geburtstage konnten nicht geladen werden.'),
+        SnackBar(
+          content: Text(
+            '${failed.join(' und ')} konnten nicht geladen werden.',
+          ),
         ),
       );
     }
@@ -92,8 +132,15 @@ class _CalendarState extends State<Calendar> {
                 _buildCalendar(context),
                 for (final entry in selectedEntries)
                   ListTile(
-                    leading: const Icon(Icons.cake_outlined),
+                    leading: Icon(
+                      entry.kind == CalendarEntryKind.goalDeadline
+                          ? Icons.savings_outlined
+                          : Icons.cake_outlined,
+                    ),
                     title: Text(entry.title),
+                    subtitle: entry.subtitle != null
+                        ? Text(entry.subtitle!)
+                        : null,
                   ),
               ],
             ),
