@@ -39,6 +39,8 @@ jobs:
 
       - run: flutter pub get
 
+      # Project site is served from https://<user>.github.io/informatik_projekt/,
+      # so the app must be built with a matching base href.
       - name: Build web
         run: flutter build web --release --base-href "/informatik_projekt/"
 
