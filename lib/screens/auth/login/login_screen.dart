@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:informatik_projekt/screens/auth/register/credentials_register.dart';
 import 'package:informatik_projekt/screens/splash_screen.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/widgets/password_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -144,14 +145,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 24),
                         const Text('Passwort'),
                         const SizedBox(height: 8),
-                        TextField(
+                        PasswordField(
                           controller: passwordController,
                           focusNode: passwordFocusNode,
-                          obscureText: true,
+                          hintText: "Gib dein Passwort ein",
                           textInputAction: TextInputAction.done,
                           onSubmitted: onPasswordSubmitted,
                           enabled: !_isSubmitting,
-                          decoration: _decoration("Gib dein Passwort ein"),
                         ),
                       ],
                     ),

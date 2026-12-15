@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/widgets/password_field.dart';
 
 import 'details_screen.dart';
 
@@ -238,31 +239,27 @@ class _RegisterAccountScreenState extends State<RegisterAccountScreen> {
                         const SizedBox(height: 24),
                         const Text('Passwort'),
                         const SizedBox(height: 8),
-                        TextField(
+                        PasswordField(
                           controller: passwordController,
                           focusNode: passwordFocusNode,
-                          obscureText: true,
+                          hintText: "Gib dein Passwort ein",
                           textInputAction: TextInputAction.next,
                           onSubmitted: focusConfirmPasswordField,
                           enabled: !_isSubmitting,
-                          decoration: _decoration("Gib dein Passwort ein"),
                         ),
                         const SizedBox(height: 24),
                         const Text('Passwort bestätigen'),
                         const SizedBox(height: 8),
-                        TextField(
+                        PasswordField(
                           controller: confirmPasswordController,
                           focusNode: confirmPasswordFocusNode,
-                          obscureText: true,
+                          hintText: "Wiederhole dein Passwort",
                           textInputAction: TextInputAction.done,
                           onSubmitted: onConfirmPasswordSubmitted,
                           enabled: !_isSubmitting,
-                          decoration: _decoration(
-                            "Wiederhole dein Passwort",
-                            errorText: passwordsDoNotMatch
-                                ? 'Passwörter stimmen nicht überein'
-                                : null,
-                          ),
+                          errorText: passwordsDoNotMatch
+                              ? 'Passwörter stimmen nicht überein'
+                              : null,
                         ),
                       ],
                     ),
