@@ -10,6 +10,7 @@ on:
       - 'assets/**'
       - 'pubspec.yaml'
       - '.github/workflows/web.yml'
+  workflow_dispatch:
 
 concurrency:
   group: pages
