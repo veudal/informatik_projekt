@@ -52,6 +52,21 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   final ApiService _apiService = ApiService();
   late Future<Map<String, dynamic>> _walletData;
 
+  /// Zuletzt geladener Kontostand (für die Prüfung vor Abbuchungen).
+  int? _balanceCents;
+
+  /// Ein Konto darf nicht ins Minus gehen: zeigt eine Meldung und liefert
+  /// true, wenn [amountCents] den aktuellen Kontostand übersteigt.
+  bool _exceedsBalance(int amountCents) {
+    final balance = _balanceCents;
+    if (balance == null || amountCents <= balance) return false;
+    final available = ((balance < 0 ? 0 : balance) / 100)
+        .toStringAsFixed(2)
+        .replaceAll('.', ',');
+    _showSnack('Nicht genügend Guthaben. Verfügbar: $available €', error: true);
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -67,42 +82,15 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   /// Liefert Saldo und Transaktionen. Alle Beträge sind aus Sicht
   /// des angezeigten Kontos vorzeichenbehaftet (+ Zufluss, - Abfluss).
   Future<Map<String, dynamic>> _fetchData() async {
-    if (widget.isFamilyWallet) {
-      final results = await Future.wait([
-        _apiService.getTransactionsByFamilyWallet(widget.walletId),
-        _apiService.getExternalTransfers(widget.walletId),
-      ]);
-
-      // Überweisung eines Mitglieds ist dort negativ -> für das Familienkonto ein Zufluss
-      final memberTransfers = results[0]
-          .map(
-            (tx) => Transaction(
-              id: tx.id,
-              amountCents: -tx.amountCents,
-              kind: tx.kind,
-              note: tx.note,
-              createdAt: tx.createdAt,
-            ),
-          )
-          .toList();
-      final transactions = [...memberTransfers, ...results[1]]
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      final balance = transactions.fold<int>(
-        0,
-        (sum, tx) => sum + tx.amountCents,
-      );
-      return {'balance': balance, 'transactions': transactions};
-    }
-
-    // Für Einzelkonten:
-    final balance = await _apiService.getWalletBalance(widget.walletId);
-    final transactions = await _apiService.getTransactionsByWallet(
+    final ledger = await _apiService.loadWalletLedger(
       widget.walletId,
+      isFamilyWallet: widget.isFamilyWallet,
     );
-
-    transactions.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return {'balance': balance, 'transactions': transactions};
+    _balanceCents = ledger.balanceCents;
+    return {
+      'balance': ledger.balanceCents,
+      'transactions': ledger.transactions,
+    };
   }
 
   List<FlSpot> _generateChartData(
@@ -132,11 +120,19 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     switch (tx.kind) {
       case 'transfer':
       case 'member_transfer':
-        return tx.amountCents >= 0 ? 'Überweisung erhalten' : 'Überweisung gesendet';
+        return tx.amountCents >= 0
+            ? 'Überweisung erhalten'
+            : 'Überweisung gesendet';
       case 'external_deposit':
         return 'Einzahlung';
       case 'external_withdrawal':
         return 'Auszahlung';
+      case 'goal_payout':
+        return 'Sparziel abgeholt';
+      case 'goal_contribution':
+        return 'Einzahlung in Sparziel';
+      case 'goal_refund':
+        return 'Rückzahlung Sparziel';
       default:
         return tx.kind.toUpperCase();
     }
@@ -178,8 +174,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
       }
     } catch (_) {}
 
-    WalletAccount? selectedTargetWallet =
-        availableWallets.isNotEmpty ? availableWallets.first : null;
+    WalletAccount? selectedTargetWallet = availableWallets.isNotEmpty
+        ? availableWallets.first
+        : null;
 
     if (!mounted) return;
 
@@ -265,13 +262,17 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                   onPressed: isSubmitting || selectedTargetWallet == null
                       ? null
                       : () async {
-                          final amountCents =
-                              _parseAmountCents(amountController.text);
+                          final amountCents = _parseAmountCents(
+                            amountController.text,
+                          );
                           if (amountCents == null) {
-                            _showSnack('Bitte einen gültigen Betrag eingeben',
-                                error: true);
+                            _showSnack(
+                              'Bitte einen gültigen Betrag eingeben',
+                              error: true,
+                            );
                             return;
                           }
+                          if (_exceedsBalance(amountCents)) return;
                           final target = selectedTargetWallet!;
                           final note = noteController.text.isEmpty
                               ? 'Überweisung'
@@ -423,11 +424,14 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                   onPressed: isSubmitting
                       ? null
                       : () async {
-                          final amountCents =
-                              _parseAmountCents(amountController.text);
+                          final amountCents = _parseAmountCents(
+                            amountController.text,
+                          );
                           if (amountCents == null) {
-                            _showSnack('Bitte einen gültigen Betrag eingeben',
-                                error: true);
+                            _showSnack(
+                              'Bitte einen gültigen Betrag eingeben',
+                              error: true,
+                            );
                             return;
                           }
                           final bankName = selectedBank == otherBankValue
@@ -435,6 +439,10 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                               : selectedBank;
                           if (bankName.isEmpty) {
                             _showSnack('Bitte eine Bank angeben', error: true);
+                            return;
+                          }
+                          // Auszahlungen dürfen das Familienkonto nicht ins Minus bringen
+                          if (!isDeposit && _exceedsBalance(amountCents)) {
                             return;
                           }
 
@@ -453,9 +461,11 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                               Navigator.pop(dialogContext);
                             }
                             _loadWalletData();
-                            _showSnack(isDeposit
-                                ? 'Einzahlung von $bankName gebucht'
-                                : 'Auszahlung an $bankName gebucht');
+                            _showSnack(
+                              isDeposit
+                                  ? 'Einzahlung von $bankName gebucht'
+                                  : 'Auszahlung an $bankName gebucht',
+                            );
                           } catch (e) {
                             setStateDialog(() => isSubmitting = false);
                             _showSnack('Fehler: $e', error: true);
@@ -638,8 +648,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                     itemCount: reversedTransactions.length,
                     itemBuilder: (context, index) {
                       final tx = reversedTransactions[index];
-                      final amountEuro = (tx.amountCents / 100)
-                          .toStringAsFixed(2);
+                      final amountEuro = (tx.amountCents / 100).toStringAsFixed(
+                        2,
+                      );
                       final isPositive = tx.amountCents >= 0;
                       final isExternal = tx.kind.startsWith('external_');
 
@@ -655,7 +666,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                                 ? Colors.green.shade100
                                 : Colors.red.shade100,
                             child: Icon(
-                              isExternal
+                              tx.kind.startsWith('goal_')
+                                  ? Icons.savings
+                                  : isExternal
                                   ? Icons.account_balance
                                   : (isPositive
                                         ? Icons.arrow_downward

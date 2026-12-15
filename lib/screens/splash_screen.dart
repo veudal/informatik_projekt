@@ -25,11 +25,17 @@ class _SplashScreenState extends State<SplashScreen> {
     destinationFuture = _determineDestination();
   }
 
-  Future<_Destination> _determineDestination() async {
-    final bool authenticated = await _apiService.isAuthenticated();
+  Future<void> _determineDestination() async {
+    // 1. Check session, restore if nessecary
+    final bool loggedIn = await _apiService.restoreSession();
 
-    if (!authenticated) {
-      return _Destination.login;
+    if (!loggedIn) {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+        );
+      }
+      return;
     }
 
     try {
@@ -43,8 +49,56 @@ class _SplashScreenState extends State<SplashScreen> {
     } on SessionExpiredException {
       return _Destination.login;
     } catch (e) {
-      rethrow;
+      // Server or Network Error
+      _handleNetworkError(e);
     }
+  }
+
+  void _handleNetworkError(Object e) {
+    final now = DateTime.now();
+    _firstErrorTime ??= now;
+
+    // Show snackbar after 5 seconds of continuous errors
+    if (now.difference(_firstErrorTime!) >= const Duration(seconds: 5) &&
+        !_snackbarShowing) {
+      _showErrorSnackbar(e);
+    }
+
+    // Retry after 3 seconds
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        _determineDestination();
+      }
+    });
+  }
+
+  void _showErrorSnackbar(Object e) {
+    _snackbarShowing = true;
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Bitte prüfe deine Internetverbindung oder warte, bis die Serverwartung abgeschlossen ist.\nFehler: $e',
+          textAlign: TextAlign.center,
+        ),
+        duration: Duration(seconds: 10),
+      ),
+    );
+
+    // Allow snackbar to be shown again after some time if error persists
+    Future.delayed(const Duration(seconds: 15), () {
+      if (mounted) {
+        _snackbarShowing = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
   }
 
   @override

@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:informatik_projekt/screens/auth/register/credentials_register.dart';
 import 'package:informatik_projekt/screens/splash_screen.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/widgets/password_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,6 +16,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final ApiService _apiService = ApiService();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  final FocusNode emailFocusNode = FocusNode();
+  final FocusNode passwordFocusNode = FocusNode();
   bool _isSubmitting = false;
 
   @override
@@ -30,6 +33,8 @@ class _LoginScreenState extends State<LoginScreen> {
     passwordController.removeListener(onInputChange);
     emailController.dispose();
     passwordController.dispose();
+    emailFocusNode.dispose();
+    passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -40,6 +45,25 @@ class _LoginScreenState extends State<LoginScreen> {
   bool isConfirmButtonEnabled() {
     return emailController.text.isNotEmpty &&
         passwordController.text.isNotEmpty;
+  }
+
+  void focusPasswordField([String? _]) {
+    FocusScope.of(context).requestFocus(passwordFocusNode);
+  }
+
+  void onPasswordSubmitted([String? _]) {
+    if (isConfirmButtonEnabled() && !_isSubmitting) {
+      onPressConfirm();
+    }
+  }
+
+  static final BorderRadius _radius = BorderRadius.circular(12);
+
+  InputDecoration _decoration(String hint) {
+    return InputDecoration(
+      border: OutlineInputBorder(borderRadius: _radius),
+      hintText: hint,
+    );
   }
 
   void onPressConfirm() async {
@@ -86,65 +110,102 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Center(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 20),
-                    const Center(
-                      child: Text(
-                        'Anmelden',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 4),
+                  const Center(
+                    child: Text(
+                      'Anmelden',
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 64),
+                  SizedBox(
+                    width: 320,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('E-Mail'),
+                        const SizedBox(height: 8),
+                        TextField(
+                          autofocus: true,
+                          controller: emailController,
+                          focusNode: emailFocusNode,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          onSubmitted: focusPasswordField,
+                          enabled: !_isSubmitting,
+                          decoration: _decoration("Gib deine E-Mail ein"),
                         ),
-                      ),
+                        const SizedBox(height: 24),
+                        const Text('Passwort'),
+                        const SizedBox(height: 8),
+                        PasswordField(
+                          controller: passwordController,
+                          focusNode: passwordFocusNode,
+                          hintText: "Gib dein Passwort ein",
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: onPasswordSubmitted,
+                          enabled: !_isSubmitting,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: 320,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('E-Mail'),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            enabled: !_isSubmitting,
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              hintText: "Gib deine E-Mail ein",
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          const Text('Passwort'),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: passwordController,
-                            obscureText: true,
-                            enabled: !_isSubmitting,
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              hintText: "Gib dein Passwort ein",
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 50),
-                    ElevatedButton(
+                  ),
+                  const SizedBox(height: 64),
+                  SizedBox(
+                    width: 320,
+                    child: FilledButton(
                       onPressed: (isConfirmButtonEnabled() && !_isSubmitting)
                           ? onPressConfirm
                           : null,
                       child: _isSubmitting
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
                             )
-                          : const Text('Weiter'),
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Text('Weiter'),
+                                SizedBox(width: 8),
+                                Icon(Icons.arrow_forward),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 64),
+                  RichText(
+                    text: TextSpan(
+                      children: [
+                        const TextSpan(
+                          text: 'Kein Konto?  ',
+                          style: TextStyle(color: Colors.black),
+                        ),
+                        TextSpan(
+                          text: 'Erstelle eins!',
+                          style: TextStyle(color: Colors.blue),
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const RegisterAccountScreen(),
+                                ),
+                              );
+                            },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 64),
                     RichText(

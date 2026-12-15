@@ -1,11 +1,15 @@
+import 'package:flutter/foundation.dart';
+
 class AppConfig {
-  // API Configuration
-  static const String apiBaseUrl = 'https://informatik-projekt-backend.onrender.com/api';
-  //static const String apiBaseUrl = 'http://localhost:1337/api';
+  // true = localhost, false = Render backend.
+  static const bool useLocalhost = false;
 
-  // Notification Configuration
-  static const String vapidKey = 'BJVJQ06DQ1EfLmp139h21lWR7Sjga7o0iNAoIbeeh2BIqEwsVU_xlGIvaXCxGZ4jwzJkeNyqrHNhUkzsMxZRVhM';
+  static const String apiBaseUrl = (kDebugMode && useLocalhost)
+      ? 'http://localhost:1337/api'
+      :'https://informatik-projekt-backend.onrender.com/api';
 
-  // Secure Storage Keys
+  static const String vapidKey =
+      'BJVJQ06DQ1EfLmp139h21lWR7Sjga7o0iNAoIbeeh2BIqEwsVU_xlGIvaXCxGZ4jwzJkeNyqrHNhUkzsMxZRVhM';
+
   static const String storageTokenKey = 'token';
 }
