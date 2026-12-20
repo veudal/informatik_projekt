@@ -48,6 +48,7 @@ dependencies:
   uuid: ^4.6.0
   table_calendar: ^3.3.0
   pin_code_fields: ^9.4.0
+  currency_text_input_formatter: ^2.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'shopping_list.dart';
+import 'shopping_list_tab.dart';
 import 'task_list.dart';
 
 class TasksScreen extends StatelessWidget {
@@ -20,7 +20,7 @@ class TasksScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: const TabBarView(children: [TaskList(), ShoppingList()]),
+        body: const TabBarView(children: [TaskList(), ShoppingListTab()]),
       ),
     );
   }
