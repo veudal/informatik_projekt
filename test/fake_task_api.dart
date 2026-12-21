@@ -41,6 +41,22 @@ class FakeTaskApi extends TaskApi {
   Future<List<TaskTemplate>> getTaskTemplates(String familyId) async => [];
 
   @override
+  Future<TaskTemplate> createTaskTemplate(Task task) async {
+    _call('template ${task.title}');
+    return TaskTemplate(
+      id: 'v${calls.length}',
+      title: task.title,
+      description: task.description,
+      rewardCents: task.rewardCents,
+      repeat: task.repeat,
+    );
+  }
+
+  @override
+  Future<void> deleteTaskTemplate(String id) async =>
+      _call('delete template $id');
+
+  @override
   Future<Task> createTask(Task task) async {
     _call('create');
     saved.add(task);

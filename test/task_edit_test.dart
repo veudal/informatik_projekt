@@ -100,6 +100,58 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
+  testWidgets('Stern speichert sofort als Vorlage und entfernt sie wieder', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: TaskEditScreen()));
+    final store = TaskStore.instance;
+
+    // Ohne Titel geht es nicht.
+    await tester.tap(find.byIcon(Icons.star_border_rounded));
+    await tester.pumpAndSettle();
+    expect(api.calls, isEmpty);
+
+    await tester.enterText(find.byType(TextField).first, 'Müll');
+    api.failWith = 'Serverfehler';
+    await tester.tap(find.byIcon(Icons.star_border_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Serverfehler'), findsOneWidget);
+    expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+
+    api.failWith = null;
+    await tester.tap(find.byIcon(Icons.star_border_rounded));
+    await tester.pumpAndSettle();
+    expect(store.templates.single.title, 'Müll');
+
+    // Die Vorlage steht sofort in der Liste.
+    await tester.tap(find.byTooltip('Vorlage wählen'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Müll'), findsOneWidget);
+    await tester.tapAt(const Offset(500, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.star_rounded));
+    await tester.pumpAndSettle();
+    expect(store.templates, isEmpty);
+    expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+  });
+
+  testWidgets('Änderungen nach dem Stern landen auch in der Vorlage', (
+    tester,
+  ) async {
+    await open(tester, testTask('D'));
+    await tester.tap(find.byIcon(Icons.star_border_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pump();
+    await tester.tap(find.text('Änderungen speichern'));
+    await tester.pumpAndSettle();
+    expect(TaskStore.instance.templates.single.rewardCents, 150);
+  });
+
   test('Aufgabe wird vom und für das Backend richtig übersetzt', () {
     final task = Task.fromJson({
       'id': '1',

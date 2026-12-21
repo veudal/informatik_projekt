@@ -173,9 +173,11 @@ class TaskStore extends ChangeNotifier {
     if (task.repeat != TaskRepeat.once) await load();
   }
 
-  Future<void> addTemplate(Task task) => _enqueue(() async {
-    _templates.add(await _api.createTaskTemplate(task));
+  Future<TaskTemplate> addTemplate(Task task) => _enqueue(() async {
+    final template = await _api.createTaskTemplate(task);
+    _templates.add(template);
     notifyListeners();
+    return template;
   });
 
   Future<void> removeTemplate(String id) => _enqueue(() async {
@@ -184,7 +186,8 @@ class TaskStore extends ChangeNotifier {
     notifyListeners();
   });
 
-  bool isTemplate(String title) => _templates.any(
-    (t) => t.title.trim().toLowerCase() == title.trim().toLowerCase(),
-  );
+  /// Vorlage mit diesem Titel, falls es schon eine gibt.
+  TaskTemplate? templateFor(String title) => _templates
+      .where((t) => t.title.trim().toLowerCase() == title.trim().toLowerCase())
+      .firstOrNull;
 }

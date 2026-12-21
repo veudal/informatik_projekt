@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'shopping_list_tab.dart';
 import 'task_list.dart';
 import 'task_history_screen.dart';
+import '../../widgets/boxed_icon_button.dart';
 import '../../widgets/wheel_switch.dart';
 
 class TasksScreen extends StatelessWidget {
@@ -16,9 +17,9 @@ class TasksScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Aufgaben'),
           actions: [
-            IconButton(
+            BoxedIconButton(
               tooltip: 'Verlauf',
-              icon: const Icon(Icons.history_rounded),
+              icon: Icons.history_rounded,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const TaskHistoryScreen()),

@@ -5,6 +5,7 @@ import '../../models/task.dart';
 import '../../services/api_service.dart';
 import '../../services/task_store.dart';
 import '../../utils/format.dart';
+import '../../widgets/boxed_icon_button.dart';
 import '../../widgets/pill_selector.dart';
 import '../../widgets/reward_stepper.dart';
 
@@ -33,11 +34,21 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   TimeOfDay? _time;
   bool _timeOn = false;
   int _rewardCents = 100;
-  bool _saveAsFavorite = false;
+
+  /// Vorlage zu dieser Aufgabe; der Stern ist an, solange es sie gibt.
+  String? _templateId;
+
+  /// Die Vorlage wurde gerade hier per Stern angelegt. Spätere Eingaben
+  /// übernimmt sie dann beim Speichern der Aufgabe.
+  bool _templateIsNew = false;
+  bool _isTogglingFavorite = false;
   bool _showErrors = false;
   bool _isSaving = false;
 
   bool get _isEdit => widget.task != null;
+
+  TaskTemplate? get _template =>
+      _store.templates.where((t) => t.id == _templateId).firstOrNull;
 
   /// Das Kind hat die Aufgabe als erledigt gemeldet: Statt zu speichern,
   /// geben die Eltern sie mit einem Kommentar zurück.
@@ -83,7 +94,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
       _timeOn = task.hasTime;
       if (task.hasTime) _time = TimeOfDay.fromDateTime(task.deadline);
       _rewardCents = task.rewardCents;
-      _saveAsFavorite = _store.isTemplate(task.title);
+      _templateId = _store.templateFor(task.title)?.id;
     }
   }
 
@@ -184,7 +195,8 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
       _descriptionController.text = template.description ?? '';
       _rewardCents = template.rewardCents;
       _repeat = template.repeat;
-      _saveAsFavorite = true;
+      _templateId = template.id;
+      _templateIsNew = false;
     });
   }
 
@@ -342,23 +354,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
       setState(() => _showErrors = true);
       return;
     }
-    String? textOrNull(TextEditingController controller) {
-      final text = controller.text.trim();
-      return text.isEmpty ? null : text;
-    }
-
-    // Den Status (offen, angenommen, ...) leitet der Server daraus ab.
-    final task = Task(
-      id: widget.task?.id ?? '',
-      title: title,
-      description: textOrNull(_descriptionController),
-      assigneeId: _assigneeId,
-      rewardCents: _rewardCents,
-      repeat: _repeat,
-      deadline: deadline,
-      hasTime: _timeOn,
-      returnComment: textOrNull(_commentController),
-    );
+    final task = _buildTask(deadline);
 
     setState(() => _isSaving = true);
     try {
@@ -369,20 +365,91 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
       _snack(errorText(e));
       return;
     }
-    if (_saveAsFavorite && !_store.isTemplate(title)) {
-      try {
-        await _store.addTemplate(task);
-      } catch (_) {
-        // Die Aufgabe selbst ist gespeichert, also trotzdem schließen.
-        if (mounted) _snack('Vorlage konnte nicht gespeichert werden.');
-      }
+    try {
+      await _updateNewTemplate(task);
+    } catch (_) {
+      // Die Aufgabe selbst ist gespeichert, also trotzdem schließen.
+      if (mounted) _snack('Vorlage konnte nicht aktualisiert werden.');
     }
     if (mounted) Navigator.pop(context);
+  }
+
+  /// Die Eingaben als Aufgabe. Den Status (offen, angenommen, ...) leitet
+  /// der Server daraus ab.
+  Task _buildTask(DateTime deadline) {
+    String? textOrNull(TextEditingController controller) {
+      final text = controller.text.trim();
+      return text.isEmpty ? null : text;
+    }
+
+    return Task(
+      id: widget.task?.id ?? '',
+      title: _titleController.text.trim(),
+      description: textOrNull(_descriptionController),
+      assigneeId: _assigneeId,
+      rewardCents: _rewardCents,
+      repeat: _repeat,
+      deadline: deadline,
+      hasTime: _timeOn,
+      returnComment: textOrNull(_commentController),
+    );
+  }
+
+  /// Stern: speichert die Eingaben sofort als Vorlage oder entfernt sie.
+  Future<void> _toggleFavorite() async {
+    final title = _titleController.text.trim();
+    final current = _template;
+    if (current == null && (title.isEmpty || _rewardCents <= 0)) {
+      _snack('Für eine Vorlage fehlen noch Titel oder Belohnung.');
+      return;
+    }
+    setState(() => _isTogglingFavorite = true);
+    try {
+      if (current != null) {
+        await _store.removeTemplate(current.id);
+        _templateId = null;
+        _templateIsNew = false;
+        if (mounted) _snack('Aus den Vorlagen entfernt');
+      } else {
+        final existing = _store.templateFor(title);
+        // Vorlagen haben keine Deadline, der Wert wird nicht mitgeschickt.
+        final template =
+            existing ??
+            await _store.addTemplate(_buildTask(_day ?? DateTime.now()));
+        _templateId = template.id;
+        _templateIsNew = existing == null;
+        if (mounted) {
+          _snack(
+            existing == null
+                ? 'In den Vorlagen gespeichert'
+                : 'Es gibt schon eine Vorlage mit diesem Titel',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) _snack(errorText(e));
+    }
+    if (mounted) setState(() => _isTogglingFavorite = false);
+  }
+
+  /// Wurde nach dem Stern noch etwas geändert, wird die Vorlage ersetzt.
+  Future<void> _updateNewTemplate(Task task) async {
+    final old = _template;
+    if (!_templateIsNew || old == null) return;
+    if (old.title == task.title &&
+        old.description == task.description &&
+        old.rewardCents == task.rewardCents &&
+        old.repeat == task.repeat) {
+      return;
+    }
+    await _store.addTemplate(task);
+    await _store.removeTemplate(old.id);
   }
 
   Future<void> _removeTemplate(String id) async {
     try {
       await _store.removeTemplate(id);
+      if (mounted) setState(() {}); // der Stern kann dadurch ausgehen
     } catch (e) {
       if (mounted) _snack(errorText(e));
     }
@@ -420,6 +487,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
     final titleMissing = _showErrors && _titleController.text.trim().isEmpty;
     final dayMissing = _showErrors && _day == null;
     final deadlinePassed = _deadlinePassed;
+    final isFavorite = _template != null;
 
     Widget sectionLabel(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
@@ -434,9 +502,9 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
         title: Text(_isEdit ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'),
         actions: [
           if (!_isEdit)
-            IconButton(
+            BoxedIconButton(
               tooltip: 'Vorlage wählen',
-              icon: const Icon(Icons.bookmarks_outlined),
+              icon: Icons.bookmarks_outlined,
               onPressed: _pickTemplate,
             ),
         ],
@@ -627,16 +695,17 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
                   const SizedBox(width: 12),
                   FloatingActionButton(
                     heroTag: null,
-                    tooltip: _saveAsFavorite
-                        ? 'Nicht mehr als Favorit speichern'
-                        : 'Als Favorit speichern',
-                    onPressed: () =>
-                        setState(() => _saveAsFavorite = !_saveAsFavorite),
+                    tooltip: isFavorite
+                        ? 'Aus den Vorlagen entfernen'
+                        : 'Als Vorlage speichern',
+                    onPressed: _isTogglingFavorite || _isSaving
+                        ? null
+                        : _toggleFavorite,
                     child: Icon(
-                      _saveAsFavorite
+                      isFavorite
                           ? Icons.star_rounded
                           : Icons.star_border_rounded,
-                      color: _saveAsFavorite ? Colors.amber : null,
+                      color: isFavorite ? Colors.amber : null,
                       size: 30,
                     ),
                   ),
@@ -644,7 +713,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: _isSaving ? null : _save,
+                onPressed: _isSaving || _isTogglingFavorite ? null : _save,
                 icon: Icon(
                   _isReturn ? Icons.undo_rounded : Icons.check_rounded,
                 ),
