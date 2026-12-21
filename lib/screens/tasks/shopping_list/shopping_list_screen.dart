@@ -191,8 +191,10 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 return Dismissible(
                   key: UniqueKey(),
                   direction: DismissDirection.endToStart,
-                  onDismissed: (DismissDirection direction) {
-                    unawaited(apiService.deleteShoppingListEntry(entry.id));
+                  onDismissed: (DismissDirection direction) async {
+                    apiService.deleteShoppingListEntry(entry.id).then((_) {
+                      _reload();
+                    });
                   },
                   confirmDismiss: _confirmEntryDismiss,
                   background: const ColoredBox(
