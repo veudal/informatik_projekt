@@ -1,6 +1,8 @@
+import '../utils/format.dart';
 import 'goal.dart';
+import 'task.dart';
 
-enum CalendarEntryKind { birthday, goalDeadline }
+enum CalendarEntryKind { birthday, goalDeadline, taskDeadline }
 
 /// One entry of the calendar: a birthday or the deadline of a goal.
 class CalendarEntry {
@@ -33,14 +35,25 @@ class CalendarEntry {
       date: goal.deadline!,
       title: 'Deadline von Ziel: "${goal.name}"',
       subtitle:
-          'Erreicht ${_euro(goal.currentCents)} von ${_euro(goal.targetCents)}',
+          'Erreicht ${formatEuro(goal.currentCents)} von ${formatEuro(goal.targetCents)}',
       kind: CalendarEntryKind.goalDeadline,
+    );
+  }
+
+  /// Deadline of an accepted task: 'Aufgabe: "Rasen mähen" (Lena)',
+  /// 'Belohnung 4,00 €'.
+  factory CalendarEntry.fromTask(Task task, String assigneeName) {
+    return CalendarEntry(
+      date: task.deadline,
+      title: 'Aufgabe: "${task.title}" ($assigneeName)',
+      subtitle: 'Belohnung ${formatEuro(task.rewardCents)}',
+      kind: CalendarEntryKind.taskDeadline,
     );
   }
 
   /// Birthdays repeat every year, deadlines happen exactly once.
   bool occursOn(DateTime day) {
-    if (kind == CalendarEntryKind.goalDeadline) {
+    if (kind != CalendarEntryKind.birthday) {
       return date.year == day.year &&
           date.month == day.month &&
           date.day == day.day;
@@ -51,14 +64,5 @@ class CalendarEntry {
       return day.month == 2 && day.day == 28;
     }
     return date.month == day.month && date.day == day.day;
-  }
-
-  static String _euro(int cents) {
-    final euros = (cents ~/ 100).toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
-    final rest = (cents % 100).toString().padLeft(2, '0');
-    return '$euros,$rest €';
   }
 }

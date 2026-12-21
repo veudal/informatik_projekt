@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../models/calendar_entry.dart';
+import '../../models/task.dart';
 import '../../services/api_service.dart';
+import '../../services/task_store.dart';
 
 class Calendar extends StatefulWidget {
   const Calendar({
@@ -44,7 +46,24 @@ class _CalendarState extends State<Calendar> {
   void initState() {
     super.initState();
     widget.refreshSignal?.addListener(_loadEntries);
+    TaskStore.instance.addListener(_onTasksChanged);
     _loadEntries();
+  }
+
+  void _onTasksChanged() => setState(() {});
+
+  /// Deadlines of accepted tasks, loaded by the tasks tab.
+  List<CalendarEntry> get _taskEntries {
+    if (widget.familyId == null) return const [];
+    return TaskStore.instance.tasks
+        .where((t) => t.assigneeId != null && t.status != TaskStatus.done)
+        .map(
+          (t) => CalendarEntry.fromTask(
+            t,
+            TaskStore.instance.nameOf(t.assigneeId),
+          ),
+        )
+        .toList();
   }
 
   @override
@@ -59,6 +78,7 @@ class _CalendarState extends State<Calendar> {
   @override
   void dispose() {
     widget.refreshSignal?.removeListener(_loadEntries);
+    TaskStore.instance.removeListener(_onTasksChanged);
     super.dispose();
   }
 
@@ -108,6 +128,7 @@ class _CalendarState extends State<Calendar> {
     return [
       ...widget.entries,
       ..._loadedEntries,
+      ..._taskEntries,
     ].where((entry) => entry.occursOn(day)).toList();
   }
 
@@ -132,11 +153,12 @@ class _CalendarState extends State<Calendar> {
                 _buildCalendar(context),
                 for (final entry in selectedEntries)
                   ListTile(
-                    leading: Icon(
-                      entry.kind == CalendarEntryKind.goalDeadline
-                          ? Icons.savings_outlined
-                          : Icons.cake_outlined,
-                    ),
+                    leading: Icon(switch (entry.kind) {
+                      CalendarEntryKind.goalDeadline => Icons.savings_outlined,
+                      CalendarEntryKind.taskDeadline =>
+                        Icons.assignment_outlined,
+                      CalendarEntryKind.birthday => Icons.cake_outlined,
+                    }),
                     title: Text(entry.title),
                     subtitle: entry.subtitle != null
                         ? Text(entry.subtitle!)

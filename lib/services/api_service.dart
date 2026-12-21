@@ -9,10 +9,13 @@ import '../models/calendar_entry.dart';
 import '../models/family.dart';
 import '../models/goal.dart';
 import '../models/goal_contribution.dart';
+import '../models/task.dart';
 import '../models/transaction.dart';
 import '../models/wallet.dart';
 import 'structs/join_request.dart';
 import 'session_cache.dart';
+
+part 'task_api.dart';
 
 class ApiService {
   final storage = const FlutterSecureStorage();
@@ -47,15 +50,17 @@ class ApiService {
     String error = 'HTTP Error',
   }) async {
     final uri = Uri.parse('$baseUrl$path');
-    final isPost = method == 'POST';
-    final headers = await _authorizationHeaders(includeJsonContentType: isPost);
-    final response = isPost
-        ? await http.post(
-            uri,
-            headers: headers,
-            body: body == null ? null : jsonEncode(body),
-          )
-        : await http.get(uri, headers: headers);
+    final hasBody = method == 'POST' || method == 'PUT';
+    final headers = await _authorizationHeaders(
+      includeJsonContentType: hasBody,
+    );
+    final json = body == null ? null : jsonEncode(body);
+    final response = await switch (method) {
+      'POST' => http.post(uri, headers: headers, body: json),
+      'PUT' => http.put(uri, headers: headers, body: json),
+      'DELETE' => http.delete(uri, headers: headers),
+      _ => http.get(uri, headers: headers),
+    };
 
     if (response.statusCode == 401) {
       await logout();
@@ -688,7 +693,7 @@ class ApiService {
     error: 'Fehler beim Markieren der Benachrichtigung',
   );
 
-  String _errorMessage(http.Response response) {
+  String? _serverMessage(http.Response response) {
     try {
       final data = jsonDecode(response.body);
       if (data is Map<String, dynamic>) {
@@ -696,6 +701,12 @@ class ApiService {
         if (msg.isNotEmpty) return msg;
       }
     } catch (_) {}
+    return null;
+  }
+
+  String _errorMessage(http.Response response) {
+    final message = _serverMessage(response);
+    if (message != null) return message;
 
     return switch (response.statusCode) {
       400 => 'Ungültiger Betrag oder nicht genügend Guthaben.',

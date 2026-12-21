@@ -5,6 +5,8 @@ import 'home/home_screen.dart';
 import 'notifications/notifications_screen.dart';
 import 'goals/goals_screen.dart';
 import 'tasks/tasks_screen.dart';
+import '../services/task_store.dart';
+import '../widgets/wheel_switch.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -59,49 +61,57 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: _screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          if (index == 0) _homeRefresh.value++;
-          if (index == 3) _notificationsRefresh.value++;
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-            tooltip: '',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment),
-            label: 'Aufgaben',
-            tooltip: '',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.savings_outlined),
-            selectedIcon: Icon(Icons.savings),
-            label: 'Ziele',
-            tooltip: '',
-          ),
-          NavigationDestination(
-            icon: _notificationIcon(Icons.notifications_outlined),
-            selectedIcon: _notificationIcon(Icons.notifications),
-            label: 'Benachrichtigungen',
-            tooltip: '',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profil',
-            tooltip: '',
-          ),
-        ],
+      bottomNavigationBar: WheelSwitch(
+        index: _selectedIndex,
+        count: _screens.length,
+        onChanged: _select,
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _select,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+              tooltip: '',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment),
+              label: 'Aufgaben',
+              tooltip: '',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.savings_outlined),
+              selectedIcon: Icon(Icons.savings),
+              label: 'Ziele',
+              tooltip: '',
+            ),
+            NavigationDestination(
+              icon: _notificationIcon(Icons.notifications_outlined),
+              selectedIcon: _notificationIcon(Icons.notifications),
+              label: 'Benachrichtigungen',
+              tooltip: '',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Profil',
+              tooltip: '',
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  void _select(int index) {
+    if (index == 0) _homeRefresh.value++;
+    if (index == 1) TaskStore.instance.load();
+    if (index == 3) _notificationsRefresh.value++;
+    setState(() {
+      _selectedIndex = index;
+    });
   }
 }
