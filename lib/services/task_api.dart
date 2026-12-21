@@ -4,8 +4,8 @@ part of 'api_service.dart';
 /// übersichtlich bleibt.
 class TaskApi extends ApiService {
   Future<List<Task>> getTasks(String familyId) async {
-    final response = await _call('GET', '/tasks/family/$familyId');
-    return _jsonList(response, 'task').map(Task.fromJson).toList();
+    final response = await call('GET', '/tasks/family/$familyId');
+    return jsonList(response, 'task').map(Task.fromJson).toList();
   }
 
   /// Wie [_call], aber mit der Fehlermeldung des Servers.
@@ -14,10 +14,10 @@ class TaskApi extends ApiService {
     String path, [
     Object? body,
   ]) async {
-    final response = await _call(method, path, body: body, ok: null);
+    final response = await call(method, path, body: body, ok: null);
     if (!const {200, 201, 204}.contains(response.statusCode)) {
       throw ApiException(
-        _serverMessage(response) ??
+        serverMessage(response) ??
             'Aktion fehlgeschlagen (Status: ${response.statusCode}).',
         response.statusCode,
       );
@@ -26,21 +26,21 @@ class TaskApi extends ApiService {
   }
 
   Future<Task> createTask(Task task) async =>
-      Task.fromJson(_jsonMap(await _taskCall('POST', '/tasks', task.toJson())));
+      Task.fromJson(jsonMap(await _taskCall('POST', '/tasks', task.toJson())));
 
   Future<Task> updateTask(Task task) async => Task.fromJson(
-    _jsonMap(await _taskCall('PUT', '/tasks/${task.id}', task.toJson())),
+    jsonMap(await _taskCall('PUT', '/tasks/${task.id}', task.toJson())),
   );
 
   Future<void> deleteTask(String id) => _taskCall('DELETE', '/tasks/$id');
 
   /// [action]: approve, end, reopen oder restore.
   Future<Task> taskAction(String id, String action) async =>
-      Task.fromJson(_jsonMap(await _taskCall('POST', '/tasks/$id/$action')));
+      Task.fromJson(jsonMap(await _taskCall('POST', '/tasks/$id/$action')));
 
   Future<List<TaskTemplate>> getTaskTemplates(String familyId) async {
-    final response = await _call('GET', '/task-templates/family/$familyId');
-    return _jsonList(
+    final response = await call('GET', '/task-templates/family/$familyId');
+    return jsonList(
       response,
       'task template',
     ).map(TaskTemplate.fromJson).toList();
@@ -48,7 +48,7 @@ class TaskApi extends ApiService {
 
   Future<TaskTemplate> createTaskTemplate(Task task) async =>
       TaskTemplate.fromJson(
-        _jsonMap(
+        jsonMap(
           await _taskCall('POST', '/task-templates', {
             'title': task.title,
             'description': task.description,

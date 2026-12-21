@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:informatik_projekt/screens/auth/login/login_screen.dart';
 import 'package:informatik_projekt/screens/family/setup_screen.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 
 /// Asks for confirmation, removes the user from their family and returns
 /// to the family setup screen.

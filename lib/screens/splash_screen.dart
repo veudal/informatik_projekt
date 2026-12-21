@@ -5,6 +5,7 @@ import 'package:informatik_projekt/screens/auth/login/login_screen.dart';
 import 'package:informatik_projekt/screens/family/setup_screen.dart';
 import 'package:informatik_projekt/screens/main_navigation.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

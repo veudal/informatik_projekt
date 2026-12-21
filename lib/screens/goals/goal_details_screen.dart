@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:informatik_projekt/services/exceptions/api_exception.dart';
+import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 import 'package:informatik_projekt/widgets/slide_to_confirm.dart';
 
 import '../../models/goal.dart';

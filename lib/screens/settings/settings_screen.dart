@@ -4,6 +4,7 @@ import 'package:informatik_projekt/screens/family/setup_screen.dart';
 import 'package:informatik_projekt/screens/settings/profile/profile_screen.dart';
 import 'package:informatik_projekt/screens/settings/family/invitation_screen.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 import 'package:informatik_projekt/version.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:informatik_projekt/widgets/copyable_tile.dart';

@@ -1,6 +1,7 @@
 import 'package:informatik_projekt/models/family.dart';
 import 'package:informatik_projekt/models/task.dart';
 import 'package:informatik_projekt/services/api_service.dart';
+import 'package:informatik_projekt/services/exceptions/api_exception.dart';
 
 /// Ersetzt das Backend in den Tests und merkt sich die Aufrufe.
 class FakeTaskApi extends TaskApi {

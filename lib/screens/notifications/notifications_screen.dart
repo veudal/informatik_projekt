@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 
 import '../../models/app_notification.dart';
 import '../../services/api_service.dart';
