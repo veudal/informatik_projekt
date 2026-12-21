@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:informatik_projekt/services/api_service.dart';
-import 'package:informatik_projekt/services/structs/invitation_response.dart';
+import 'package:informatik_projekt/models/invitation_response.dart';
 import 'package:informatik_projekt/widgets/colored_button.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 

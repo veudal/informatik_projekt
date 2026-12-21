@@ -3,9 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:informatik_projekt/services/structs/invitation_response.dart';
-import 'package:informatik_projekt/services/structs/invitation_status.dart';
-import 'package:informatik_projekt/services/structs/shopping_list_structs.dart';
+import 'package:informatik_projekt/models/invitation_response.dart';
+import 'package:informatik_projekt/models/invitation_status.dart';
+import 'package:informatik_projekt/models/shopping_list_preview.dart';
+import 'package:informatik_projekt/models/shopping_list.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/app_config.dart';

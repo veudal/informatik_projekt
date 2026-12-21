@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:informatik_projekt/screens/main_navigation.dart';
 import 'package:informatik_projekt/services/api_service.dart';
-import 'package:informatik_projekt/services/structs/invitation_status.dart';
+import 'package:informatik_projekt/models/invitation_status.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:informatik_projekt/screens/family/qr_scanner_screen.dart';
 

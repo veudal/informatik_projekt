@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:informatik_projekt/screens/tasks/shopping_list/entry_dialogs.dart';
 import 'package:informatik_projekt/widgets/inline_editable_text_widget.dart';
 import 'package:informatik_projekt/services/api_service.dart';
-import 'package:informatik_projekt/services/structs/shopping_list_structs.dart';
+import 'package:informatik_projekt/models/shopping_list.dart';
 import 'package:uuid/uuid.dart';
 
 class ShoppingListScreen extends StatefulWidget {
