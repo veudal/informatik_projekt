@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:core';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:informatik_projekt/config/app_config.dart';
@@ -60,6 +61,7 @@ class ApiService extends ApiServiceBase
             headers: headers,
           );
         })
+        .then(_fakeLatency)
         .then((response) async {
           return await _filter(response, ok, error);
         });
@@ -80,6 +82,7 @@ class ApiService extends ApiServiceBase
             body: body != null ? jsonEncode(body) : null
           );
         })
+        .then(_fakeLatency)
         .then((response) async {
           return await _filter(response, ok, error);
         });
@@ -100,6 +103,7 @@ class ApiService extends ApiServiceBase
             body: body != null ? jsonEncode(body) : null
           );
         })
+        .then(_fakeLatency)
         .then((response) async {
           return await _filter(response, ok, error);
         });
@@ -118,9 +122,20 @@ class ApiService extends ApiServiceBase
             headers: headers,
           );
         })
+        .then(_fakeLatency)
         .then((response) async {
           return await _filter(response, ok, error);
         });
+  }
+
+  // introduces a fake latency for debugging the ui
+  // and simulating bad internet connection
+  Future<http.Response> _fakeLatency(http.Response response) {
+    if (kDebugMode && AppConfig.simulateLatency) {
+      return Future.delayed(AppConfig.simulatedLatency, () {return response; });
+    }  else {
+      return Future.value(response);
+    }
   }
 
   Future<http.Response> _filter(

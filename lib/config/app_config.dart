@@ -12,4 +12,7 @@ class AppConfig {
       'BJVJQ06DQ1EfLmp139h21lWR7Sjga7o0iNAoIbeeh2BIqEwsVU_xlGIvaXCxGZ4jwzJkeNyqrHNhUkzsMxZRVhM';
 
   static const String storageTokenKey = 'token';
+
+  static const bool simulateLatency = false;
+  static const Duration simulatedLatency = Duration(milliseconds: 1000);
 }
