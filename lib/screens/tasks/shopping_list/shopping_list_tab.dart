@@ -3,7 +3,6 @@ import 'package:informatik_projekt/models/shopping_list_preview.dart';
 import 'package:informatik_projekt/screens/tasks/shopping_list/add_shopping_list_dialog.dart';
 import 'package:informatik_projekt/screens/tasks/shopping_list/shopping_list_screen.dart';
 import 'package:informatik_projekt/services/api_service.dart';
-import 'package:informatik_projekt/models/shopping_list.dart';
 import 'package:uuid/uuid.dart';
 
 class ShoppingListTab extends StatefulWidget {

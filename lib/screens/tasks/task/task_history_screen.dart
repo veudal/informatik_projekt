@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../models/task.dart';
-import '../../services/task_store.dart';
-import '../../utils/format.dart';
+import '../../../models/task.dart';
+import '../../../services/task_store.dart';
+import '../../../utils/format.dart';
 
 /// Ältere abgeschlossene Aufgaben, die unter „Erledigt“ keinen Platz mehr
 /// haben, die neueste zuerst.

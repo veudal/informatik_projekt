@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:informatik_projekt/services/api_service_base.dart';
@@ -15,13 +16,12 @@ mixin FamilyService on ApiServiceBase {
     final cached = SessionCache.family;
     if (cached != null) return cached;
 
-    final response = await call(
-      'GET',
+    final response = await get(
       '/family',
-      ok: {200, 204, 404},
+      ok: {HttpStatus.ok, HttpStatus.noContent, HttpStatus.notFound},
       error: 'Failed to load family',
     );
-    if (response.statusCode != 200) return null;
+    if (response.statusCode != HttpStatus.ok) return null;
 
     final body = response.body.trim();
     if (body.isEmpty || body == 'null') return null;
@@ -44,8 +44,7 @@ mixin FamilyService on ApiServiceBase {
   }
 
   Future<Family> createFamily(String name, String description) async {
-    final response = await call(
-      'POST',
+    final response = await post(
       '/families',
       body: {'name': name, 'description': description},
       ok: null,
@@ -69,7 +68,7 @@ mixin FamilyService on ApiServiceBase {
   Future<void> joinFamily(String familyId) async {
     final http.Response response;
     try {
-      response = await call('POST', '/families/$familyId/join', ok: null);
+      response = await post('/families/$familyId/join', ok: null);
     } on SessionExpiredException {
       rethrow;
     } catch (error) {
@@ -79,15 +78,15 @@ mixin FamilyService on ApiServiceBase {
     }
 
     switch (response.statusCode) {
-      case 200 || 201 || 204:
+      case HttpStatus.ok || HttpStatus.created || HttpStatus.noContent:
         SessionCache.clear(); // membership changed, cached data is stale
         return;
-      case 404:
+      case HttpStatus.notFound:
         throw FamilyJoinException(
           'No family was found for this code. '
           'Please double-check the QR code.',
         );
-      case 409:
+      case HttpStatus.conflict:
         throw FamilyJoinException('You are already a member of this family.');
       default:
         throw FamilyJoinException(
@@ -105,7 +104,7 @@ mixin FamilyService on ApiServiceBase {
   Future<void> leaveFamily() async {
     final http.Response response;
     try {
-      response = await call('POST', '/families/leave', ok: null);
+      response = await post('/families/leave', ok: null);
     } on SessionExpiredException {
       rethrow;
     } catch (error) {
@@ -116,17 +115,17 @@ mixin FamilyService on ApiServiceBase {
     }
 
     switch (response.statusCode) {
-      case 200 || 204:
+      case HttpStatus.ok || HttpStatus.noContent:
         // The membership ended, cached data is stale.
         SessionCache.clear();
         return;
-      case 400:
-        throw ApiException('Du gehörst keiner Familie an.', 400);
-      case 409:
+      case HttpStatus.badRequest:
+        throw ApiException('Du gehörst keiner Familie an.', HttpStatus.badRequest);
+      case HttpStatus.conflict:
         throw ApiException(
           'Du bist der letzte Admin der Familie. Übertrage deine '
           'Admin-Rechte auf ein anderes Mitglied, bevor du gehst.',
-          409,
+          HttpStatus.conflict,
         );
       default:
         throw ApiException(

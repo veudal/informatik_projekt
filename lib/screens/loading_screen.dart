@@ -7,14 +7,14 @@ import 'package:informatik_projekt/screens/main_navigation.dart';
 import 'package:informatik_projekt/services/api_service.dart';
 import 'package:informatik_projekt/services/exceptions/session_expired_exception.dart';
 
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+class LoadingScreen extends StatefulWidget {
+  const LoadingScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  State<LoadingScreen> createState() => _LoadingScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _LoadingScreenState extends State<LoadingScreen> {
   final ApiService _apiService = ApiService();
   Timer? _retryTimer;
   DateTime? _firstErrorTime;

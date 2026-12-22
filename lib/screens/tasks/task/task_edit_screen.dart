@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
-import '../../models/task.dart';
-import '../../services/api_service.dart';
-import '../../services/task_store.dart';
-import '../../utils/format.dart';
-import '../../widgets/boxed_icon_button.dart';
-import '../../widgets/pill_selector.dart';
-import '../../widgets/reward_stepper.dart';
+import '../../../models/task.dart';
+import '../../../services/api_service.dart';
+import '../../../services/task_store.dart';
+import '../../../utils/format.dart';
+import '../../../widgets/boxed_icon_button.dart';
+import '../../../widgets/pill_selector.dart';
+import '../../../widgets/reward_stepper.dart';
 
 /// Aufgabe erstellen (ohne [task]) oder bearbeiten (mit [task]).
 class TaskEditScreen extends StatefulWidget {

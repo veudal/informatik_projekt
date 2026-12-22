@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:informatik_projekt/services/api_service_base.dart';
 
@@ -7,8 +8,7 @@ import '../../models/wallet.dart';
 
 mixin TransferService on ApiServiceBase {
   Future<List<WalletAccount>> getWalletsForFamily(String familyId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/wallets/family/$familyId',
       error: 'Failed to load wallets',
     );
@@ -16,8 +16,7 @@ mixin TransferService on ApiServiceBase {
   }
 
   Future<List<WalletAccount>> getFamilyWalletsForFamily(String familyId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/family-wallets/family/$familyId',
       error: 'Failed to load family wallets',
     );
@@ -27,20 +26,21 @@ mixin TransferService on ApiServiceBase {
     ).map(WalletAccount.fromFamilyWalletJson).toList();
   }
 
-  Future<void> createFamilyWallet(String familyId, String name) => call(
-    'POST',
-    '/family-wallets',
-    body: {
-      'familyId': familyId,
-      'kind': 'family',
-      'name': name,
-      'currency': 'EUR',
-      'balanceCents': 0,
-      'createdAt': DateTime.now().toUtc().toIso8601String(),
-    },
-    ok: ApiServiceBase.okOrCreated,
-    error: 'Failed to create family wallet',
-  );
+  Future<void> createFamilyWallet(String familyId, String name) {
+    return post(
+      '/family-wallets',
+      body: {
+        'familyId': familyId,
+        'kind': 'family',
+        'name': name,
+        'currency': 'EUR',
+        'balanceCents': 0,
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+      },
+      ok: ApiServiceBase.okOrCreated,
+      error: 'Failed to create family wallet',
+    );
+  }
 
   /// Lädt alle Buchungen eines Kontos und berechnet daraus den Kontostand.
   /// Beträge sind aus Sicht des Kontos vorzeichenbehaftet (+ Zufluss, - Abfluss),
@@ -80,8 +80,7 @@ mixin TransferService on ApiServiceBase {
   }
 
   Future<int> getWalletBalance(String walletId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/wallets/balance/$walletId',
       error: 'Fehler beim Laden des Kontostands',
     );
@@ -89,8 +88,7 @@ mixin TransferService on ApiServiceBase {
   }
 
   Future<List<Transaction>> getTransactionsByWallet(String walletId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/transactions/wallet/$walletId',
       error: 'Fehler beim Laden der Transaktionen',
     );
@@ -100,8 +98,7 @@ mixin TransferService on ApiServiceBase {
   Future<List<Transaction>> getTransactionsByFamilyWallet(
     String familyWalletId,
   ) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/transactions/family-wallet/$familyWalletId',
       error: 'Fehler beim Laden der Familienkonto-Transaktionen',
     );
@@ -114,37 +111,39 @@ mixin TransferService on ApiServiceBase {
     int amountCents,
     String kind,
     String note,
-  ) => call(
-    'POST',
-    '/transactions',
-    body: {
-      'walletId': walletId,
-      'familyWalletId': familyWalletId,
-      'amountCents': amountCents,
-      'kind': kind,
-      'note': note,
-    },
-    ok: ApiServiceBase.okOrCreated,
-    error: 'Fehler beim Erstellen der Transaktion',
-  );
+  ) {
+    return post(
+      '/transactions',
+      body: {
+        'walletId': walletId,
+        'familyWalletId': familyWalletId,
+        'amountCents': amountCents,
+        'kind': kind,
+        'note': note,
+      },
+      ok: ApiServiceBase.okOrCreated,
+      error: 'Fehler beim Erstellen der Transaktion',
+    );
+  }
 
   Future<void> createMemberTransfer(
     String fromWalletId,
     String toWalletId,
     int amountCents,
     String note,
-  ) => call(
-    'POST',
-    '/transactions/member-transfer',
-    body: {
-      'fromWalletId': fromWalletId,
-      'toWalletId': toWalletId,
-      'amountCents': amountCents,
-      'note': note,
-    },
-    ok: ApiServiceBase.okOrCreated,
-    error: 'Fehler bei der Überweisung',
-  );
+  ) {
+    return post(
+      '/transactions/member-transfer',
+      body: {
+        'fromWalletId': fromWalletId,
+        'toWalletId': toWalletId,
+        'amountCents': amountCents,
+        'note': note,
+      },
+      ok: ApiServiceBase.okOrCreated,
+      error: 'Fehler bei der Überweisung',
+    );
+  }
 
   Future<void> createExternalTransfer(
     String familyWalletId, {
@@ -153,8 +152,7 @@ mixin TransferService on ApiServiceBase {
     required String bankName,
     String? note,
   }) async {
-    final response = await call(
-      'POST',
+    final response = await post(
       '/family-wallets/$familyWalletId/external-transfer',
       body: {
         'direction': isDeposit ? 'deposit' : 'withdrawal',
@@ -164,7 +162,7 @@ mixin TransferService on ApiServiceBase {
       },
       ok: null,
     );
-    if (response.statusCode == 400 && !isDeposit) {
+    if (response.statusCode == HttpStatus.badRequest && !isDeposit) {
       throw Exception('Nicht genügend Guthaben auf dem Familienkonto');
     }
     if (!ApiServiceBase.okOrCreated.contains(response.statusCode)) {
@@ -177,8 +175,7 @@ mixin TransferService on ApiServiceBase {
 
   // amountCents: + deposit, - withdrawal (family wallet view)
   Future<List<Transaction>> getExternalTransfers(String familyWalletId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/external-transfers/family-wallet/$familyWalletId',
       error: 'Fehler beim Laden der Bankbuchungen',
     );

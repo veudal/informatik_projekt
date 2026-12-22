@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'screens/splash_screen.dart';
+import 'screens/loading_screen.dart';
 
 import 'firebase_options.dart';
 
@@ -85,7 +85,7 @@ class MyApp extends StatelessWidget {
           border: OutlineInputBorder(borderRadius: _radius),
         ),
       ),
-      home: const SplashScreen(),
+      home: const LoadingScreen(),
       debugShowCheckedModeBanner: false,
     );
   }

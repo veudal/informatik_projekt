@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../models/task.dart';
-import '../../services/api_service.dart';
-import '../../services/task_store.dart';
-import '../../utils/format.dart';
-import '../../widgets/pill_selector.dart';
+import '../../../models/task.dart';
+import '../../../services/api_service.dart';
+import '../../../services/task_store.dart';
+import '../../../utils/format.dart';
+import '../../../widgets/pill_selector.dart';
 import 'task_edit_screen.dart';
 
 /// Aufgabenliste (bisher nur die Eltern-Ansicht).
-class TaskList extends StatefulWidget {
-  const TaskList({super.key});
+class TaskListTab extends StatefulWidget {
+  const TaskListTab({super.key});
 
   @override
-  State<TaskList> createState() => _TaskListState();
+  State<TaskListTab> createState() => _TaskListTabState();
 }
 
-class _TaskListState extends State<TaskList> {
+class _TaskListTabState extends State<TaskListTab> {
   final _store = TaskStore.instance;
   TaskFilter _filter = TaskFilter.open;
 

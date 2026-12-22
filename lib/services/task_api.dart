@@ -4,7 +4,7 @@ part of 'api_service.dart';
 /// übersichtlich bleibt.
 class TaskApi extends ApiService {
   Future<List<Task>> getTasks(String familyId) async {
-    final response = await call('GET', '/tasks/family/$familyId');
+    final response = await get('/tasks/family/$familyId');
     return jsonList(response, 'task').map(Task.fromJson).toList();
   }
 
@@ -14,8 +14,8 @@ class TaskApi extends ApiService {
     String path, [
     Object? body,
   ]) async {
-    final response = await call(method, path, body: body, ok: null);
-    if (!const {200, 201, 204}.contains(response.statusCode)) {
+    final response = await _call(method, path, body: body, ok: null);
+    if (!const {HttpStatus.ok, HttpStatus.created, HttpStatus.noContent}.contains(response.statusCode)) {
       throw ApiException(
         serverMessage(response) ??
             'Aktion fehlgeschlagen (Status: ${response.statusCode}).',
@@ -39,7 +39,7 @@ class TaskApi extends ApiService {
       Task.fromJson(jsonMap(await _taskCall('POST', '/tasks/$id/$action')));
 
   Future<List<TaskTemplate>> getTaskTemplates(String familyId) async {
-    final response = await call('GET', '/task-templates/family/$familyId');
+    final response = await _call('GET', '/task-templates/family/$familyId');
     return jsonList(
       response,
       'task template',
@@ -60,6 +60,22 @@ class TaskApi extends ApiService {
 
   Future<void> deleteTaskTemplate(String id) =>
       _taskCall('DELETE', '/task-templates/$id');
+
+  // Auth request; logs out on 401. ok: null = caller checks status.
+  Future<http.Response> _call(
+    String method,
+    String path, {
+    Object? body,
+    Set<int>? ok = const {HttpStatus.ok},
+    String error = 'HTTP Error',
+  }) async {
+    return await switch (method) {
+      'POST' => post(path, body: body, ok: ok, error: error),
+      'PUT' => put(path, body: body, ok: ok, error: error),
+      'DELETE' => delete(path, ok: ok, error: error),
+      _ => get(path, ok: ok, error: error),
+    };
+  }
 }
 
 /// Anzeigbarer Text zu einem Fehler aus dem [ApiService].

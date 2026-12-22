@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:birth_picker/birth_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:informatik_projekt/services/api_service.dart';
-import 'package:informatik_projekt/screens/splash_screen.dart';
+import 'package:informatik_projekt/screens/loading_screen.dart';
 
 class AddAccountInfoScreen extends StatefulWidget {
   const AddAccountInfoScreen({
@@ -224,7 +224,7 @@ class _AddAccountInfoScreenState extends State<AddAccountInfoScreen> {
 
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const SplashScreen()),
+        MaterialPageRoute(builder: (_) => const LoadingScreen()),
         (route) => false,
       );
     } catch (e) {

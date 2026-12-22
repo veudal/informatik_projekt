@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'shopping_list_tab.dart';
-import 'task_list.dart';
-import 'task_history_screen.dart';
+import 'shopping_list/shopping_list_tab.dart';
+import 'task/task_list_tab.dart';
+import 'task/task_history_screen.dart';
 import '../../widgets/boxed_icon_button.dart';
 import '../../widgets/wheel_switch.dart';
 
@@ -35,7 +35,7 @@ class TasksScreen extends StatelessWidget {
             ),
           ),
         ),
-        body: const TabBarView(children: [TaskList(), ShoppingListTab()]),
+        body: const TabBarView(children: [TaskListTab(), ShoppingListTab()]),
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:informatik_projekt/models/task.dart';
-import 'package:informatik_projekt/screens/tasks/task_edit_screen.dart';
+import 'package:informatik_projekt/screens/tasks/task/task_edit_screen.dart';
 import 'package:informatik_projekt/services/task_store.dart';
 
 import 'fake_task_api.dart';

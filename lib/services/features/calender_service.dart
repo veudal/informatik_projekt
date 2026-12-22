@@ -28,8 +28,7 @@ mixin CalenderService on ApiServiceBase {
   Future<List<Map<String, dynamic>>> _fetchFamilyMembers(
     String familyId,
   ) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/users/family/$familyId',
       error: 'Fehler beim Laden der Familienmitglieder',
     );
@@ -72,8 +71,7 @@ mixin CalenderService on ApiServiceBase {
   }
 
   Future<List<Goal>> getGoalsForFamily(String familyId) async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/goals/family/$familyId',
       error: 'Fehler beim Laden der Ziele',
     );

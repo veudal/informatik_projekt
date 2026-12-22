@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:informatik_projekt/services/api_service_base.dart';
@@ -10,7 +11,7 @@ import '../session_cache.dart';
 mixin AuthService on ApiServiceBase {
   Future<void> renewToken() async {
     try {
-      final response = await call('POST', '/auth/renew');
+      final response = await post('/auth/renew');
       await getStorage().write(
         key: AppConfig.storageTokenKey,
         value: jsonMap(response)['token'] as String,
@@ -48,7 +49,7 @@ mixin AuthService on ApiServiceBase {
       headers: ApiServiceBase.jsonHeader,
       body: jsonEncode({'email': email, 'password': password}),
     );
-    if (response.statusCode != 200) return false;
+    if (response.statusCode != HttpStatus.ok) return false;
 
     final body = jsonDecode(response.body);
     if (body is! Map<String, dynamic> ||
@@ -71,7 +72,7 @@ mixin AuthService on ApiServiceBase {
       ),
       headers: ApiServiceBase.jsonHeader,
     );
-    return response.statusCode == 200;
+    return response.statusCode == HttpStatus.ok;
   }
 
   Future<Map<String, dynamic>> register(
@@ -103,12 +104,16 @@ mixin AuthService on ApiServiceBase {
     };
   }
 
-  Future<http.Response> authGet(String path) async => http.get(
-    Uri.parse('${ApiServiceBase.baseUrl}$path'),
-    headers: await authorizationHeaders(),
-  );
+  Future<http.Response> authGet(String path) async {
+    return buildAuthHeaders().then((headers) {
+      return http.get(
+        Uri.parse('${ApiServiceBase.baseUrl}$path'),
+        headers: headers,
+      );
+    });
+  }
 
   Future<Map<String, dynamic>> getMe() async => jsonMap(
-    await call('GET', '/users/me', error: 'Fehler beim Laden des Profils'),
+    await get('/users/me', error: 'Fehler beim Laden des Profils'),
   );
 }

@@ -5,8 +5,7 @@ import '../../models/app_notification.dart';
 mixin NotificationService on ApiServiceBase {
   /// Alle Benachrichtigungen des angemeldeten Benutzers, neueste zuerst.
   Future<List<AppNotification>> getNotifications() async {
-    final response = await call(
-      'GET',
+    final response = await get(
       '/notifications',
       error: 'Fehler beim Laden der Benachrichtigungen',
     );
@@ -18,9 +17,10 @@ mixin NotificationService on ApiServiceBase {
   }
 
   /// Markiert eine Benachrichtigung als gelesen (beim Öffnen).
-  Future<void> markNotificationRead(String id) => call(
-    'POST',
-    '/notifications/$id/read',
-    error: 'Fehler beim Markieren der Benachrichtigung',
-  );
+  Future<void> markNotificationRead(String id) {
+    return post(
+      '/notifications/$id/read',
+      error: 'Fehler beim Markieren der Benachrichtigung',
+    );
+  }
 }

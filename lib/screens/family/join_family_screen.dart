@@ -115,6 +115,7 @@ class _JoinFamilyScreenState extends State<JoinFamilyScreen> {
         _isPolling = false;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Anfrage angenommen')));
+        _apiService.onJoinFamily();
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => MainNavigation()),
