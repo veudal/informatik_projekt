@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:informatik_projekt/models/shopping_list_preview.dart';
 import 'package:informatik_projekt/models/shopping_list.dart';
