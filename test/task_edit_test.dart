@@ -25,35 +25,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TaskEditScreen(task: task)));
   }
 
-  testWidgets('erledigte Aufgabe mit Kommentar zurückgeben', (tester) async {
-    await open(tester, testTask('A', status: TaskStatus.waitingForReview));
-    expect(find.text('Änderungen speichern'), findsNothing);
-    await tester.enterText(find.byType(TextField).at(2), 'Ecken fehlen');
-
-    // Bei einem Fehler bleibt die Eingabe offen.
-    api.failWith = 'Serverfehler';
-    await tester.tap(find.text('Aufgabe zurückgeben'));
-    await tester.pumpAndSettle();
-    expect(find.text('Serverfehler'), findsOneWidget);
-    expect(find.text('Ecken fehlen'), findsOneWidget);
-
-    api.failWith = null;
-    await tester.tap(find.text('Aufgabe zurückgeben'));
-    await tester.pumpAndSettle();
-    expect(api.saved.single.returnComment, 'Ecken fehlen');
-  });
-
-  testWidgets('Zurückgeben braucht eine neue Deadline', (tester) async {
-    await open(
-      tester,
-      testTask('B', days: -1, status: TaskStatus.waitingForReview),
-    );
-    await tester.tap(find.text('Aufgabe zurückgeben'));
-    await tester.pump();
-    expect(find.text(passedText), findsOneWidget);
-    expect(api.calls, isEmpty);
-  });
-
   testWidgets('geänderte Deadline in der Vergangenheit geht nicht', (
     tester,
   ) async {

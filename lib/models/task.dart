@@ -31,6 +31,9 @@ class Task {
   final String title;
   final String? description;
 
+  /// Wer die Aufgabe erstellt hat; bei neuen setzt das der Server.
+  final String? createdBy;
+
   /// Null = für jeden offen.
   final String? assigneeId;
 
@@ -56,6 +59,7 @@ class Task {
     required this.id,
     required this.title,
     this.description,
+    this.createdBy,
     this.assigneeId,
     required this.rewardCents,
     this.repeat = TaskRepeat.once,
@@ -78,6 +82,13 @@ class Task {
   bool isExpired(DateTime now) =>
       status != TaskStatus.done && now.isAfter(dueAt);
 
+  /// Noch von niemandem übernommen und nicht abgelaufen oder beendet.
+  bool canAccept(DateTime now) => filter(now) == TaskFilter.open;
+
+  /// Angenommen und noch nicht gemeldet, abgelaufen oder beendet.
+  bool canMarkDone(DateTime now) =>
+      status == TaskStatus.accepted && filter(now) == TaskFilter.accepted;
+
   /// In welchem Filter die Aufgabe erscheint. Direkt zugewiesene Aufgaben
   /// stehen immer unter "angenommen".
   TaskFilter filter(DateTime now) {
@@ -96,6 +107,7 @@ class Task {
       id: json['id'].toString(),
       title: json['title'].toString(),
       description: json['description']?.toString(),
+      createdBy: json['createdBy']?.toString(),
       assigneeId: assigneeId,
       rewardCents: (json['rewardCents'] as num).toInt(),
       repeat: TaskRepeatLabel.fromJson(json['recurrence']),
@@ -140,6 +152,7 @@ class Task {
       id: id,
       title: title,
       description: description,
+      createdBy: createdBy,
       assigneeId: assigneeId,
       rewardCents: rewardCents,
       repeat: repeat,

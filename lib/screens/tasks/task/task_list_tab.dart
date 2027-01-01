@@ -6,6 +6,7 @@ import '../../../services/task_store.dart';
 import '../../../utils/format.dart';
 import '../../../widgets/pill_selector.dart';
 import 'task_edit_screen.dart';
+import 'task_return_screen.dart';
 
 /// Aufgabenliste (bisher nur die Eltern-Ansicht).
 class TaskListTab extends StatefulWidget {
@@ -25,7 +26,15 @@ class _TaskListTabState extends State<TaskListTab> {
     // Neu angemeldet: keine Daten eines vorherigen Benutzers zeigen.
     _store
       ..clear()
-      ..load();
+      ..load()
+      // Zeigt Änderungen der anderen sofort, z. B. wenn jemand annimmt.
+      ..watch();
+  }
+
+  @override
+  void dispose() {
+    _store.unwatch();
+    super.dispose();
   }
 
   void _retry() {
@@ -88,7 +97,28 @@ class _TaskListTabState extends State<TaskListTab> {
     );
   }
 
-  /// Eltern haken die Aufgabe ab: Die Belohnung wird überwiesen.
+  void _openReturn(Task task) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TaskReturnScreen(task: task)),
+    );
+  }
+
+  /// Der angemeldete Benutzer übernimmt die Aufgabe.
+  Future<void> _accept(Task task) async {
+    if (!await _run(() => _store.accept(task))) return;
+    _snack('„${task.title}“ angenommen');
+  }
+
+  bool _canMarkDone(Task task, DateTime now) =>
+      _store.isMine(task) && task.canMarkDone(now);
+
+  Future<void> _markDone(Task task) async {
+    if (!await _run(() => _store.markDone(task))) return;
+    _snack('„${task.title}“ als erledigt gemeldet – wartet auf Bestätigung');
+  }
+
+  /// Ein Elternteil hakt die Aufgabe ab: Die Belohnung wird überwiesen.
   Future<void> _confirm(Task task) async {
     final name = _store.nameOf(task.assigneeId);
     final ok = await showDialog<bool>(
@@ -150,8 +180,31 @@ class _TaskListTabState extends State<TaskListTab> {
         task: task,
         deadlineText: _deadlineText(task, now),
         assigneeName: _store.nameOf(task.assigneeId),
+        onAccept: _store.canAccept(task, now)
+            ? () {
+                Navigator.pop(sheetContext);
+                _accept(task);
+              }
+            : null,
+        onMarkDone: _canMarkDone(task, now)
+            ? () {
+                Navigator.pop(sheetContext);
+                _markDone(task);
+              }
+            : null,
+        // Gemeldete Aufgaben werden geprüft: bestätigen oder zurückgeben.
+        onReturn:
+            task.status == TaskStatus.waitingForReview &&
+                _store.canApprove(task)
+            ? () {
+                Navigator.pop(sheetContext);
+                _openReturn(task);
+              }
+            : null,
         // Bezahlte Aufgaben ändert auch der Server nicht mehr.
-        onEdit: task.status == TaskStatus.done
+        onEdit:
+            task.status == TaskStatus.done ||
+                task.status == TaskStatus.waitingForReview
             ? null
             : () {
                 Navigator.pop(sheetContext);
@@ -165,6 +218,7 @@ class _TaskListTabState extends State<TaskListTab> {
                 _delete(task);
               },
         showConfirm:
+            _store.canApprove(task) &&
             task.status != TaskStatus.done &&
             task.assigneeId != null &&
             !task.isExpired(now),
@@ -466,6 +520,25 @@ class _TaskListTabState extends State<TaskListTab> {
                     ],
                   ),
                 ),
+              if (_store.canAccept(task, now) || _canMarkDone(task, now))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                      ),
+                      onPressed: () =>
+                          _store.canAccept(task, now) ? _accept(task) : _markDone(task),
+                      child: Text(
+                        _store.canAccept(task, now)
+                            ? 'Annehmen'
+                            : 'Als erledigt melden',
+                      ),
+                    ),
+                  ),
+                ),
               if (waiting)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 0, 0),
@@ -479,13 +552,14 @@ class _TaskListTabState extends State<TaskListTab> {
                           ),
                         ),
                       ),
-                      FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 36),
+                      if (_store.canApprove(task))
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                          ),
+                          onPressed: () => _confirm(task),
+                          child: const Text('Bestätigen'),
                         ),
-                        onPressed: () => _confirm(task),
-                        child: const Text('Bestätigen'),
-                      ),
                     ],
                   ),
                 ),
@@ -503,6 +577,9 @@ class _TaskDetails extends StatelessWidget {
     required this.task,
     required this.assigneeName,
     required this.deadlineText,
+    required this.onAccept,
+    required this.onMarkDone,
+    required this.onReturn,
     required this.onEdit,
     required this.onDelete,
     required this.showConfirm,
@@ -512,6 +589,15 @@ class _TaskDetails extends StatelessWidget {
   final Task task;
   final String assigneeName;
   final String deadlineText;
+
+  /// Null = die Aufgabe ist nicht mehr offen.
+  final VoidCallback? onAccept;
+
+  /// Null = nicht die eigene Aufgabe oder nicht in Bearbeitung.
+  final VoidCallback? onMarkDone;
+
+  /// Null = nichts zu prüfen oder nicht berechtigt.
+  final VoidCallback? onReturn;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -580,6 +666,22 @@ class _TaskDetails extends StatelessWidget {
                 task.returnComment!,
               ),
             const SizedBox(height: 16),
+            if (onAccept != null) ...[
+              FilledButton.icon(
+                onPressed: onAccept,
+                icon: const Icon(Icons.back_hand_outlined),
+                label: const Text('Annehmen'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (onMarkDone != null) ...[
+              FilledButton.icon(
+                onPressed: onMarkDone,
+                icon: const Icon(Icons.task_alt_rounded),
+                label: const Text('Als erledigt melden'),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (showConfirm) ...[
               FilledButton.icon(
                 onPressed: onConfirm,
@@ -598,8 +700,16 @@ class _TaskDetails extends StatelessWidget {
                       label: const Text('Löschen'),
                     ),
                   ),
-                if (onDelete != null && onEdit != null)
+                if (onDelete != null && (onEdit != null || onReturn != null))
                   const SizedBox(width: 12),
+                if (onReturn != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onReturn,
+                      icon: const Icon(Icons.undo_rounded),
+                      label: const Text('Zurückgeben'),
+                    ),
+                  ),
                 if (onEdit != null)
                   Expanded(
                     child: OutlinedButton.icon(

@@ -38,8 +38,12 @@ void main() {
     tester,
   ) async {
     final api = await open(tester, [
-      testTask('In Arbeit'),
-      testTask('Gemeldet', status: TaskStatus.waitingForReview),
+      testTask('In Arbeit', assigneeId: 'max'),
+      testTask(
+        'Gemeldet',
+        status: TaskStatus.waitingForReview,
+        assigneeId: 'max',
+      ),
     ]);
     await tester.tap(find.text('Angenommen (2)'));
     await tester.pumpAndSettle();

@@ -8,7 +8,7 @@ import '../../services/api_service.dart';
 /// "Ungelesen" und "Gelesen". Wird eine Nachricht geöffnet, gilt sie als
 /// gelesen und wandert in den Tab "Gelesen".
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, this.refreshSignal, this.unreadCount});
+  const NotificationsScreen({super.key, this.refreshSignal, this.unreadCount, this.api});
 
   /// Wird beim Wechsel auf diesen Tab erhöht, damit neu geladen wird.
   final ValueNotifier<int>? refreshSignal;
@@ -16,12 +16,15 @@ class NotificationsScreen extends StatefulWidget {
   /// Anzahl ungelesener Nachrichten (für das Badge in der Navigation).
   final ValueNotifier<int>? unreadCount;
 
+  /// Nur für Tests: ersetzt das echte Backend.
+  final ApiService? api;
+
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final _api = ApiService();
+  late final _api = widget.api ?? ApiService();
 
   List<AppNotification> _notifications = [];
   bool _loading = true;
@@ -74,6 +77,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     widget.unreadCount?.value = _unread.length;
   }
 
+  Future<void> _markAllRead() async {
+    // Sofort anzeigen; klappt es nicht, kommt der echte Stand zurück.
+    setState(() {
+      _notifications = [
+        for (final n in _notifications) n.isRead ? n : n.markedAsRead(),
+      ];
+    });
+    _publishUnreadCount();
+    try {
+      await _api.markAllNotificationsRead();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Konnte nicht alle als gelesen markieren.'),
+        ),
+      );
+      await _load();
+    }
+  }
+
   Future<void> _open(AppNotification notification) async {
     if (!notification.isRead) {
       // Sofort lokal als gelesen markieren, das Backend folgt im Hintergrund
@@ -103,6 +127,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Benachrichtigungen'),
+          actions: [
+            if (unreadCount > 0)
+              TextButton.icon(
+                onPressed: _markAllRead,
+                icon: const Icon(Icons.done_all_rounded),
+                label: const Text('Alle gelesen'),
+              ),
+          ],
           bottom: TabBar(
             tabs: [
               Tab(

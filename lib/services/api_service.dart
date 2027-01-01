@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:core';
 import 'dart:io';
@@ -117,7 +118,7 @@ class ApiService extends ApiServiceBase
   }) {
     return buildAuthHeaders(false)
         .then((headers) {
-          return http.get(
+          return http.delete(
             Uri.parse('${ApiServiceBase.baseUrl}$path'),
             headers: headers,
           );

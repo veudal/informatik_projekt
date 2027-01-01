@@ -14,7 +14,11 @@ mixin CalenderService on ApiServiceBase {
 
   /// The calendar and the member names are derived from the same endpoint.
   /// It is fetched once and cached; parallel callers share one request.
-  Future<List<Map<String, dynamic>>> _familyMembers(String familyId) {
+  Future<List<Map<String, dynamic>>> _familyMembers(
+    String familyId, {
+    bool fresh = false,
+  }) {
+    if (fresh) return _fetchFamilyMembers(familyId);
     final cached = SessionCache.familyMembers(familyId);
     if (cached != null) return Future.value(cached);
 
@@ -40,8 +44,12 @@ mixin CalenderService on ApiServiceBase {
     return members;
   }
 
-  Future<Map<String, String>> getFamilyMemberNames(String familyId) async {
-    final members = await _familyMembers(familyId);
+  /// [fresh]: am Zwischenspeicher vorbei, z. B. wenn jemand neu dazukam.
+  Future<Map<String, String>> getFamilyMemberNames(
+    String familyId, {
+    bool fresh = false,
+  }) async {
+    final members = await _familyMembers(familyId, fresh: fresh);
     final names = <String, String>{};
     for (final user in members) {
       final id = user['id']?.toString();

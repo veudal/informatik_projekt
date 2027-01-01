@@ -8,6 +8,53 @@ class TaskApi extends ApiService {
     return jsonList(response, 'task').map(Task.fromJson).toList();
   }
 
+  /// Offene Verbindung zum Server: Jedes Ereignis bedeutet, dass sich etwas
+  /// an den Aufgaben geändert hat (das erste kommt direkt beim Verbinden).
+  /// Endet mit einem Fehler, wenn die Verbindung abbricht.
+  Stream<void> taskChanges(String familyId) {
+    final client = http.Client();
+    late final StreamController<void> controller;
+    StreamSubscription<String>? lines;
+
+    Future<void> connect() async {
+      try {
+        final request = http.Request(
+          'GET',
+          Uri.parse('${ApiServiceBase.baseUrl}/tasks/family/$familyId/events'),
+        )..headers.addAll(await buildAuthHeaders() ?? {});
+        final response = await client.send(request);
+        if (response.statusCode != HttpStatus.ok) {
+          throw ApiException('Keine Live-Verbindung', response.statusCode);
+        }
+        if (controller.isClosed || !controller.hasListener) return;
+        lines = response.stream
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            // Der Server meldet sich alle 25 Sekunden; sonst ist sie tot.
+            .timeout(const Duration(seconds: 60))
+            .listen(
+              (line) {
+                if (line.startsWith('data:')) controller.add(null);
+              },
+              onError: controller.addError,
+              onDone: controller.close,
+              cancelOnError: true,
+            );
+      } catch (e) {
+        if (controller.hasListener) controller.addError(e);
+      }
+    }
+
+    controller = StreamController<void>(
+      onListen: connect,
+      onCancel: () {
+        lines?.cancel();
+        client.close();
+      },
+    );
+    return controller.stream;
+  }
+
   /// Wie [_call], aber mit der Fehlermeldung des Servers.
   Future<http.Response> _taskCall(
     String method,
@@ -34,7 +81,7 @@ class TaskApi extends ApiService {
 
   Future<void> deleteTask(String id) => _taskCall('DELETE', '/tasks/$id');
 
-  /// [action]: approve, end, reopen oder restore.
+  /// [action]: accept, done, approve, end, reopen oder restore.
   Future<Task> taskAction(String id, String action) async =>
       Task.fromJson(jsonMap(await _taskCall('POST', '/tasks/$id/$action')));
 

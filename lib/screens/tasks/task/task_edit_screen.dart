@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:table_calendar/table_calendar.dart';
 
 import '../../../models/task.dart';
 import '../../../services/api_service.dart';
 import '../../../services/task_store.dart';
 import '../../../utils/format.dart';
 import '../../../widgets/boxed_icon_button.dart';
+import '../../../widgets/day_picker.dart';
 import '../../../widgets/pill_selector.dart';
 import '../../../widgets/reward_stepper.dart';
 
@@ -23,7 +23,6 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   final _store = TaskStore.instance;
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _commentController = TextEditingController();
 
   String? _assigneeId;
   TaskRepeat _repeat = TaskRepeat.once;
@@ -50,10 +49,6 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   TaskTemplate? get _template =>
       _store.templates.where((t) => t.id == _templateId).firstOrNull;
 
-  /// Das Kind hat die Aufgabe als erledigt gemeldet: Statt zu speichern,
-  /// geben die Eltern sie mit einem Kommentar zurück.
-  bool get _isReturn => widget.task?.status == TaskStatus.waitingForReview;
-
   /// Gewählte Deadline; ohne Uhrzeit nur der Tag.
   DateTime? get _deadline {
     final day = _day;
@@ -63,14 +58,12 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   }
 
   /// Liegt die Deadline schon in der Vergangenheit? Eine unveränderte alte
-  /// Deadline ist beim reinen Bearbeiten erlaubt, beim Zurückgeben nicht,
-  /// weil die Aufgabe sonst sofort wieder abgelaufen wäre.
+  /// Deadline ist beim Bearbeiten erlaubt.
   bool get _deadlinePassed {
     final deadline = _deadline;
     if (deadline == null) return false;
     final old = widget.task;
     if (old != null &&
-        !_isReturn &&
         old.hasTime == _timeOn &&
         old.deadline == deadline) {
       return false;
@@ -102,7 +95,6 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _commentController.dispose();
     super.dispose();
   }
 
@@ -215,7 +207,7 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
             icon: Icons.groups_outlined,
           ),
           const Divider(),
-          for (final m in _store.members.entries)
+          for (final m in _store.assignable(widget.task).entries)
             _assigneeOption(
               dialogContext,
               id: m.key,
@@ -249,56 +241,10 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
   }
 
   Future<void> _pickDay() async {
-    final now = DateTime.now();
-    final today = DateUtils.dateOnly(now);
-    final picked = await showDialog<DateTime>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _repeat == TaskRepeat.once
-                      ? 'Tag wählen'
-                      : 'Ersten Termin wählen',
-                  style: Theme.of(dialogContext).textTheme.titleLarge,
-                ),
-                TableCalendar<void>(
-                  locale: 'de_DE',
-                  firstDay: today,
-                  lastDay: DateTime(now.year + 5),
-                  // Eine alte Deadline liegt vor dem ersten wählbaren Tag.
-                  focusedDay: _day == null || _day!.isBefore(today)
-                      ? today
-                      : _day!,
-                  startingDayOfWeek: StartingDayOfWeek.monday,
-                  availableCalendarFormats: const {
-                    CalendarFormat.month: 'Monat',
-                  },
-                  headerStyle: const HeaderStyle(titleCentered: true),
-                  selectedDayPredicate: (d) =>
-                      _day != null && isSameDay(d, _day),
-                  onDaySelected: (selected, _) => Navigator.pop(
-                    dialogContext,
-                    DateUtils.dateOnly(selected),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Abbrechen'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final picked = await pickDay(
+      context,
+      title: _repeat == TaskRepeat.once ? 'Tag wählen' : 'Ersten Termin wählen',
+      selected: _day,
     );
     if (picked != null) setState(() => _day = picked);
   }
@@ -391,7 +337,6 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
       repeat: _repeat,
       deadline: deadline,
       hasTime: _timeOn,
-      returnComment: textOrNull(_commentController),
     );
   }
 
@@ -574,19 +519,6 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
             ),
-          if (_isReturn) ...[
-            sectionLabel('Kommentar zur Rückgabe'),
-            TextField(
-              controller: _commentController,
-              textCapitalization: TextCapitalization.sentences,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'Was fehlt noch? (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
           sectionLabel('Zuweisung'),
           Card(
             margin: EdgeInsets.zero,
@@ -714,15 +646,9 @@ class _TaskEditScreenState extends State<TaskEditScreen> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _isSaving || _isTogglingFavorite ? null : _save,
-                icon: Icon(
-                  _isReturn ? Icons.undo_rounded : Icons.check_rounded,
-                ),
+                icon: const Icon(Icons.check_rounded),
                 label: Text(
-                  _isReturn
-                      ? 'Aufgabe zurückgeben'
-                      : _isEdit
-                      ? 'Änderungen speichern'
-                      : 'Aufgabe erstellen',
+                  _isEdit ? 'Änderungen speichern' : 'Aufgabe erstellen',
                 ),
               ),
             ],
